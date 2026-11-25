@@ -1,5 +1,5 @@
 """
-Read the C2i coding workbook and write coded rows back out.
+Read the college-audit coding workbook (C2i codebook) and write coded rows back out.
 
 Workbook layout (see the workbook's Read Me sheet):
   LLM Coding Sheet  row 5 = machine field keys, row 6 = human headers, data from row 7
@@ -94,7 +94,7 @@ def write_outputs(path: Path, coded: Dict[str, Dict], out_dir: Path) -> Dict[str
             if key not in PREFILLED[:3] and key in row:
                 ws.cell(r, col_of[key]).value = row[key]
 
-    xlsx = out_dir / "C2i_LLM_Coding_Workbook_coded.xlsx"
+    xlsx = out_dir / "workbook_coded.xlsx"
     wb.save(xlsx)
 
     csv_path = out_dir / "coded.csv"

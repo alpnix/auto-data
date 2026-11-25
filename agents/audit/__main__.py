@@ -1,5 +1,5 @@
 """
-Run the C2i website audit agent over the workbook.
+Run the college website audit agent over the coding workbook.
 
   python -m agents.audit --limit 3                 pilot: first 3 colleges
   python -m agents.audit --ids C001,C014           specific colleges
@@ -9,7 +9,7 @@ Run the C2i website audit agent over the workbook.
 Each run writes results/audit/<timestamp>/:
   rows/<institution_id>.json   row + usage + QA flags + fetched URLs (one per college; enables --resume)
   coded.csv                    all coded rows, columns in workbook (row-5 key) order
-  C2i_LLM_Coding_Workbook_coded.xlsx   copy of the workbook with codes filled in (no drop-downs)
+  workbook_coded.xlsx          copy of the workbook with codes filled in (no drop-downs)
 """
 
 import argparse
@@ -23,7 +23,7 @@ from agents.audit.coder import DEFAULT_MODEL, AuditCoder
 from agents.audit.workbook import field_keys, load_allowed, load_colleges, write_outputs
 
 ROOT = Path(__file__).resolve().parents[2]
-DATA = ROOT / "data" / "c2i_audit"
+DATA = ROOT / "data" / "college_audit"
 
 # $ per 1M tokens (input, output), for the cost estimate only. Haiku 5.5 bills prompts over
 # 100K tokens at the higher card; per-step prompt sizes aren't reported, so it gets a range.

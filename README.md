@@ -1,11 +1,15 @@
-# c2i-research-agent
+# auto-data
 
-Two web-research agents for C2i (Davidson College), sharing one LLM layer:
+**Automated research data collection about schools and colleges.**
+
+Higher-education research runs on facts scattered across thousands of institutional websites: who teaches where and where they trained, what a college promises families about cost, whether it recruits first-generation or rural students, how its admissions pages talk about race. Collecting that by hand means weeks of clicking through faculty directories and admissions sites, copying quotes into spreadsheets, and checking each other's work.
+
+auto-data hands that work to LLM agents. You bring the list (colleges, faculty, programs) and the research question in plain English; the agents search the web, read the institutions' own pages, and return structured, source-linked data ready for analysis and human review. It was built for C2i, a higher-education research group at Davidson College, and its two shipped datasets come from C2i studies: faculty education and demographics, and an audit of selective-college access policies.
 
 | Agent | What it does | Entry point | Needs |
 |---|---|---|---|
-| **Research** (`agents/research/`) | Any CSV + plain-English instructions → generated config → web search → vector store → RAG extraction → scored output | `python app.py` (web UI) | a search key + any LLM |
-| **Audit** (`agents/audit/`) | Codes the C2i Selective College Access website audit: one college per conversation, Claude browses the official admissions/aid sites and fills the 36-column workbook row | `python -m agents.audit` (CLI) | `ANTHROPIC_API_KEY` only |
+| **Research** (`agents/research/`) | Any CSV + plain-English instructions → generated config → web search → vector store → RAG extraction → scored output. Built around entities like faculty members, departments and institutions. | `python app.py` (web UI) | a search key + any LLM |
+| **College audit** (`agents/audit/`) | Codes a website audit of colleges against a codebook: one college per conversation, Claude browses the official admissions and financial-aid sites and fills a 36-column workbook row (racial language, targeted outreach, fly-in programs, affordability promises, no-loan and need-blind policies), with every quote checked against the pages it read | `python -m agents.audit` (CLI) | `ANTHROPIC_API_KEY` only |
 
 ---
 
@@ -16,7 +20,7 @@ pip install -r requirements.txt
 cp .env.example .env          # fill in the keys you need (see below)
 ```
 
-**Audit agent**
+**College audit agent**
 
 ```bash
 python -m agents.audit --limit 3          # pilot on the first 3 colleges; check cost and QA flags
@@ -78,7 +82,7 @@ agents/
     config.py              load config/pipeline_config.py and read the entity schema from it
     evaluation.py          exact-match and token-F1 scoring against ground truth
     results.py             writes one results/research/<timestamp>/ folder per run
-  audit/                   C2i website audit coder
+  audit/                   college website audit coder
     __main__.py            CLI: select colleges, run, resume, write outputs, cost estimate
     coder.py               one college = one Claude conversation with web_search + web_fetch
     validate.py            allowed-value / format checks and evidence QA (quotes, URLs)
@@ -90,7 +94,7 @@ config/
 data/
   faculty/                 sample CSV + instructions behind the shipped research config
   vectordb/                Milvus data (git-ignored), created on first start
-  c2i_audit/               instructions.md (system prompt) + workbook.xlsx (colleges, codebook, lists)
+  college_audit/           C2i codebook: instructions.md (system prompt) + workbook.xlsx (78 colleges, codebook, lists)
 
 scripts/                   research-run utilities (view_sessions.py, compare_results.py)
 templates/                 research UI pages
@@ -101,9 +105,9 @@ Each module's docstring lists its components and what they do.
 
 ---
 
-## Audit agent
+## College audit agent
 
-`data/c2i_audit/instructions.md` is the complete rule set. The agent follows the workbook's own *Read Me* plan:
+The shipped audit is C2i's *Selective College Access Website Audit*: for each of 78 selective colleges, what a prospective student can readily find on official pages about racial language (M2), targeted outreach to first-generation, low-income, rural and racial/ethnic-minority students (M3), high-touch programs such as fly-ins (M4), and affordability, no-loan and need-blind policies (M6). `data/college_audit/instructions.md` is the complete rule set; swap in another codebook and workbook to audit something else. The agent follows the workbook's own *Read Me* plan:
 
 1. **One college per call.** The instructions are the system prompt (cached across colleges). The college's prefilled row (`institution_id`, `institution_name`, `state`, `admissions_url`) is the task.
 2. **Browsing.** Claude uses Anthropic's server-side `web_search` and `web_fetch` tools. Each fetched page is capped at about 6K tokens, with at most 30 fetches and 12 searches per request, to keep context and cost bounded.
@@ -116,10 +120,10 @@ Output per run, in `results/audit/<timestamp>/`:
 ```
 rows/<institution_id>.json             row, token usage, QA flags, fetched URLs (resume skips these)
 coded.csv                              all rows, columns in workbook order
-C2i_LLM_Coding_Workbook_coded.xlsx     workbook copy with codes filled in
+workbook_coded.xlsx                    workbook copy with codes filled in
 ```
 
-The `.xlsx` copy loses the workbook's drop-downs (openpyxl can't preserve that Excel extension). The original `data/c2i_audit/workbook.xlsx` is never modified. To keep the drop-downs, paste `coded.csv` into the original.
+The `.xlsx` copy loses the workbook's drop-downs (openpyxl can't preserve that Excel extension). The original `data/college_audit/workbook.xlsx` is never modified. To keep the drop-downs, paste `coded.csv` into the original.
 
 Default model: `claude-haiku-5-5` (cheapest). `--model claude-sonnet-5-5` or `claude-opus-5-5` apply the nuanced rules more reliably at higher cost. The CLI prints a per-college token count and cost estimate. Run a pilot before a full run.
 
@@ -214,3 +218,7 @@ The audit agent calls the Anthropic SDK directly (it needs server-side tools); t
 | Scores not shown on the dashboard | Entity's primary value must be a key in `GROUND_TRUTH` |
 | Audit: `AuthenticationError` | `ANTHROPIC_API_KEY` missing or still the placeholder in `.env` |
 | Audit: many `[QA] … not found verbatim` | Pages may be PDFs or render text differently; review those rows, or try a stronger `--model` |
+
+---
+
+Built for C2i, Davidson College.

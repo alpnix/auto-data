@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>RAG Data Pipeline — Overview</title>
+    <title>auto-data — Research data collection for schools &amp; colleges</title>
     <style>
         *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
 
@@ -499,13 +499,14 @@
 
 <!-- HERO -->
 <section id="hero">
-    <div class="hero-badge">MVP — Research Data Pipeline</div>
+    <div class="hero-badge">Research data collection for schools &amp; colleges</div>
     <h1>Automated data<br>collection at scale</h1>
     <p class="lead">
-        Drop a dataset and a plain-English instruction document. The pipeline
-        figures out what to search for, collects sources from the web, stores
-        them in a vector database, and uses an LLM to extract structured data —
-        all without writing a single line of code.
+        Give it a list of colleges, faculty, or programs and a plain-English
+        research question. LLM agents read the institutions' own websites,
+        collect the evidence, and return structured, source-linked data —
+        faculty backgrounds, admissions outreach, affordability promises —
+        ready for analysis, without writing a single line of code.
     </p>
 
     <!-- TOP-LEVEL FLOW -->
@@ -614,7 +615,7 @@
                     <h3>Agent auto-configures the pipeline</h3>
                     <p>An LLM reads your instructions and generates the search templates, extraction fields, and prompts needed to run the pipeline — verified and auto-fixed before use.</p>
                     <div class="step-tech">
-                        <span class="tech-pill">DeepSeek / GPT</span>
+                        <span class="tech-pill">Claude / Bedrock / GPT</span>
                         <span class="tech-pill">Auto-verification</span>
                     </div>
                 </div>
@@ -690,13 +691,13 @@
             </div>
 
             <div style="margin-top: 20px; background: var(--surface2); border: 1px solid var(--border); border-radius: 12px; padding: 20px;">
-                <div style="font-size: 12px; color: var(--muted); margin-bottom: 14px; text-transform: uppercase; letter-spacing: 1px;">Works with any dataset</div>
+                <div style="font-size: 12px; color: var(--muted); margin-bottom: 14px; text-transform: uppercase; letter-spacing: 1px;">Built for higher-education research</div>
                 <div style="display: flex; flex-wrap: wrap; gap: 8px;">
-                    <span style="font-size: 12px; color: #aaa; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 5px 12px;">People</span>
-                    <span style="font-size: 12px; color: #aaa; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 5px 12px;">Companies</span>
-                    <span style="font-size: 12px; color: #aaa; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 5px 12px;">Universities</span>
-                    <span style="font-size: 12px; color: #aaa; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 5px 12px;">Products</span>
-                    <span style="font-size: 12px; color: #aaa; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 5px 12px;">Research papers</span>
+                    <span style="font-size: 12px; color: #aaa; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 5px 12px;">Colleges &amp; universities</span>
+                    <span style="font-size: 12px; color: #aaa; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 5px 12px;">Faculty</span>
+                    <span style="font-size: 12px; color: #aaa; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 5px 12px;">Admissions pages</span>
+                    <span style="font-size: 12px; color: #aaa; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 5px 12px;">Financial aid policies</span>
+                    <span style="font-size: 12px; color: #aaa; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 5px 12px;">Academic programs</span>
                     <span style="font-size: 12px; color: #aaa; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 5px 12px;">Any entity type</span>
                 </div>
             </div>
@@ -721,16 +722,15 @@
         </div>
 
         <div class="component-card">
-            <div class="component-icon">🔍</div>
-            <h3>Search Layer</h3>
-            <p>Fires multiple targeted queries per entity using Serper (primary) with Google CSE as fallback. Templates are auto-generated from your dataset schema with entity-specific placeholders.</p>
-        </div>
-
-        <div class="component-card">
-            <div class="component-icon">🌐</div>
-            <h3>Web Scraper</h3>
-            <p>Fetches and cleans full page content from relevant URLs. Filters out PDFs, irrelevant domains, and low-quality pages before storing anything.</p>
-        </div>
+                <div class="component-icon">🔍</div>
+                <h3>Search &amp; Scraping</h3>
+                <p>Fires targeted queries per entity (Serper, with Google CSE as fallback), then fetches and cleans full pages from faculty directories and institutional sites, skipping PDFs and low-quality hits.</p>
+            </div>
+            <div class="component-card">
+                <div class="component-icon">🏛️</div>
+                <h3>College Audit Agent</h3>
+                <p>A Claude agent browses each college's official admissions and financial-aid pages and codes outreach, fly-in programs, affordability promises, and need-blind policies against a research codebook. Every quote is checked against the pages it actually read.</p>
+            </div>
 
         <div class="component-card">
             <div class="component-icon">🗄️</div>
@@ -805,7 +805,7 @@
 <hr class="divider">
 
 <footer>
-    <p>auto-data &nbsp;·&nbsp; Research Data Pipeline</p>
+    <p>auto-data &nbsp;·&nbsp; Built for C2i, Davidson College</p>
     <div class="footer-dot"></div>
 </footer>
 

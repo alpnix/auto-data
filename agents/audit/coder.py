@@ -1,8 +1,9 @@
 """
-Audit agent: codes one college by browsing its official admissions and aid sites with Claude.
+Audit agent: codes one college by browsing its official admissions and aid sites with Claude,
+following the C2i Selective College Access coding instructions.
 
 One conversation per college, as the workbook's Read Me prescribes:
-  system   the full coding instructions (data/c2i_audit/instructions.md) + a short run header
+  system   the full coding instructions (data/college_audit/instructions.md) + a short run header
   user     the college's prefilled row, asking for the Section 10 JSON object
   tools    Anthropic's server-side web_search and web_fetch (they run on Anthropic's servers,
            so there is no tool code here); fetched page text is kept for quote checking
