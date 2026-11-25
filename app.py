@@ -13,6 +13,9 @@ API
   GET  /api/config            current pipeline_config contents for the dashboard
   GET  /api/research/process  Server-Sent Events stream of one full run (?model=)
   GET  /api/sessions          saved runs under results/research/
+
+The vector store is a local milvus-lite server (agents/research/vectordb.py) that app.py
+starts on 127.0.0.1:19530 if none is running; Attu can connect to the same address.
 """
 
 import json
@@ -25,6 +28,7 @@ from agents.research.evaluation import Evaluator
 from agents.research.pipeline import ResearchPipeline
 from agents.research.results import ResultsManager
 from agents.research.setup_agent import AgenticSetup
+from agents.research import vectordb
 from core.llm import DEFAULT_MODEL, get_available_models
 
 app = Flask(__name__)
@@ -165,5 +169,6 @@ def list_sessions():
 
 
 if __name__ == "__main__":
+    vectordb.ensure_server()  # local milvus-lite on 127.0.0.1:19530 (reused if already running)
     print("Research pipeline server → http://localhost:8080  (/setup, /research)")
     app.run(host="0.0.0.0", port=8080, threaded=True)

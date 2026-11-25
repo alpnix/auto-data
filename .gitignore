@@ -10,6 +10,8 @@ venv/
 # Run artifacts (collected data and local vector store)
 results/
 *.db
+data/vectordb/
+data/vectordb-server.log
 
 # Editors / OS
 .vscode/

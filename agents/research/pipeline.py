@@ -8,7 +8,7 @@ Components (in the order process_entity() uses them):
   generate_search_queries   fill SEARCH_QUERY_TEMPLATES with the entity's field values
   search                    Serper first, Google Custom Search as fallback
   scrape_content            fetch a URL, strip boilerplate, keep the first 5000 chars
-  store_in_vector_db        embed texts with BGE and insert into Milvus Lite
+  store_in_vector_db        embed texts with BGE and store them in the local Milvus (agents/research/vectordb.py)
   semantic_search_vdb       cosine-similarity retrieval scoped to one entity
   extract_entity_info       per-field retrieval -> one LLM call -> JSON + confidence
   vdb_retry_missing_fields  second focused LLM pass for empty / low-confidence fields
@@ -22,16 +22,13 @@ from typing import Dict, List, Optional
 import requests
 from bs4 import BeautifulSoup
 from dotenv import load_dotenv
-from pymilvus import Collection, CollectionSchema, DataType, FieldSchema, connections, utility
-from sentence_transformers import SentenceTransformer
 
 from agents.research.config import get_entity_display, get_entity_primary_value, get_entity_schema, load_config
+from agents.research.vectordb import VectorStore, get_embedder, get_store
 from core.llm import DEFAULT_MODEL, MODEL_CONFIGS, build_llm_client, chat_json
 
 load_dotenv()
 
-EMBEDDING_MODEL = "BAAI/bge-small-en-v1.5"
-MILVUS_URI = "./milvus_research.db"
 MISSING_MARKERS = ("not available", "unable to retrieve")
 
 # URL suffixes that are never worth fetching as HTML.
@@ -49,11 +46,10 @@ def _is_missing(value) -> bool:
 
 
 class ResearchPipeline:
-    def __init__(self, model: str = DEFAULT_MODEL, collection_name: str = "research_data"):
+    def __init__(self, model: str = DEFAULT_MODEL):
         self.model = model
-        self.collection_name = collection_name
-        self.embedder: Optional[SentenceTransformer] = None
-        self.collection: Optional[Collection] = None
+        self.store: Optional[VectorStore] = None
+        self.dataset = "default"  # set per run from config.DATASET_NAME; scopes VDB rows
         self.llm = None
         self.serper_key = os.getenv("SERPER_API_KEY") or os.getenv("SERPER")
         self.google_key = os.getenv("GOOGLE_CUSTOM_SEARCH_KEY")
@@ -64,43 +60,19 @@ class ResearchPipeline:
 
     def initialize(self):
         """Load the embedding model, the LLM client and the Milvus collection."""
-        print(f"[INIT] Loading embedding model {EMBEDDING_MODEL}...")
-        self.embedder = SentenceTransformer(EMBEDDING_MODEL)
+        embedder = get_embedder()
         try:
             self.llm = build_llm_client(self.model)
             print(f"[OK] LLM: {MODEL_CONFIGS[self.model]['label']}")
         except ValueError as e:
             print(f"[WARN] {e} — extraction will be skipped")
-        self._init_milvus()
-
-    def _init_milvus(self):
-        connections.connect("default", uri=MILVUS_URI)
-        if utility.has_collection(self.collection_name):
-            self.collection = Collection(self.collection_name)
-        else:
-            schema = CollectionSchema([
-                FieldSchema("id", DataType.INT64, is_primary=True, auto_id=True),
-                FieldSchema("entity_id", DataType.VARCHAR, max_length=200),
-                FieldSchema("text", DataType.VARCHAR, max_length=5000),
-                FieldSchema("url", DataType.VARCHAR, max_length=500),
-                FieldSchema("query_type", DataType.VARCHAR, max_length=100),
-                FieldSchema("embedding", DataType.FLOAT_VECTOR,
-                            dim=self.embedder.get_sentence_embedding_dimension()),
-            ])
-            self.collection = Collection(self.collection_name, schema)
-            self.collection.create_index("embedding", {
-                "metric_type": "COSINE", "index_type": "IVF_FLAT", "params": {"nlist": 128},
-            })
-        self.collection.load()
-        print(f"[OK] Milvus collection '{self.collection_name}' ready")
+        self.store = get_store()
+        dim_fn = getattr(embedder, "get_embedding_dimension", None) or embedder.get_sentence_embedding_dimension
+        self.store.ensure_collection(dim_fn())
+        print(f"[OK] Vector store: {self.store.uri} / {self.store.collection}")
 
     def cleanup(self):
-        try:
-            if self.collection:
-                self.collection.release()
-            connections.disconnect("default")
-        except Exception:
-            pass
+        """Nothing to release: the shared vector store and embedder live for the whole process."""
 
     # ── search ───────────────────────────────────────────────────────────────
 
@@ -184,33 +156,19 @@ class ResearchPipeline:
 
     # ── vector store ─────────────────────────────────────────────────────────
 
-    def _embed(self, text: str) -> List[float]:
-        return self.embedder.encode(text, normalize_embeddings=True).tolist()
-
     def store_in_vector_db(self, entity_id: str, docs: List[Dict]):
-        """Insert documents ({text, url, query_type}) for one entity and flush."""
+        """Replace the entity's documents ({text, url, query_type}) in the vector store.
+        With no new documents (e.g. search failed) the previous ones are kept."""
         if not docs:
+            print("[VDB] No documents to store; keeping previous ones")
             return
-        self.collection.insert([
-            [entity_id] * len(docs),
-            [d["text"] for d in docs],
-            [d["url"] for d in docs],
-            [d["query_type"] for d in docs],
-            [self._embed(d["text"]) for d in docs],
-        ])
-        self.collection.flush()
-        print(f"[OK] Stored {len(docs)} documents")
+        n = self.store.replace_entity_docs(self.dataset, entity_id, docs)
+        print(f"[OK] Stored {n} documents for {entity_id}")
 
     def semantic_search_vdb(self, entity_id: str, query: str, top_k: int = 5) -> List[Dict]:
-        """Top-k documents for `query`, restricted to the given entity."""
+        """Top-k documents for `query`, restricted to the given entity in the current dataset."""
         try:
-            hits = self.collection.search(
-                data=[self._embed(query)], anns_field="embedding", limit=top_k,
-                param={"metric_type": "COSINE", "params": {"nprobe": 16}},
-                expr=f'entity_id == "{entity_id}"', output_fields=["text", "url", "query_type"],
-            )[0]
-            return [{"text": h.entity.get("text"), "url": h.entity.get("url"),
-                     "query_type": h.entity.get("query_type"), "score": round(h.score, 4)} for h in hits]
+            return self.store.search(query, self.dataset, entity_id, top_k)
         except Exception as e:
             print(f"[WARN] VDB search failed: {e}")
             return []
@@ -310,6 +268,7 @@ class ResearchPipeline:
         emit = on_event or (lambda *_: None)
         config = load_config()
         entity_id = get_entity_primary_value(entity, config)
+        self.dataset = getattr(config, "DATASET_NAME", "") or "default"
         print(f"\n=== {get_entity_display(entity, config)} ===")
 
         docs, seen = [], set()
