@@ -5,6 +5,7 @@ Pages
   /            overview.html   project overview
   /setup       setup.html      drop CSV + instructions, generate and save config/pipeline_config.py
   /research    research.html   run the pipeline with live progress and evaluation
+  /vectordb    vectordb.html   browse the local Milvus vector store and test semantic search
 
 API
   GET  /api/models            models with an API key configured (+ default)
@@ -13,6 +14,10 @@ API
   GET  /api/config            current pipeline_config contents for the dashboard
   GET  /api/research/process  Server-Sent Events stream of one full run (?model=)
   GET  /api/sessions          saved runs under results/research/
+  GET  /api/vectordb/summary  collection info + document counts per dataset / entity
+  GET  /api/vectordb/docs     stored documents (?dataset=&entity=&limit=)
+  POST /api/vectordb/search   {query, dataset?, entity?, top_k?} -> semantic search hits
+  POST /api/vectordb/delete   {dataset, entity} -> remove one entity's documents
 
 The vector store is a local milvus-lite server (agents/research/vectordb.py) that app.py
 starts on 127.0.0.1:19530 if none is running; Attu can connect to the same address.
@@ -55,6 +60,11 @@ def setup_page():
 @app.route("/research")
 def research_page():
     return render_template("research.html")
+
+
+@app.route("/vectordb")
+def vectordb_page():
+    return render_template("vectordb.html")
 
 
 # ── setup API ────────────────────────────────────────────────────────────────
@@ -168,7 +178,55 @@ def list_sessions():
     return jsonify(ResultsManager().list_sessions())
 
 
+# ── vector store API ─────────────────────────────────────────────────────────
+
+def _vdb_error(e: Exception):
+    return jsonify({"error": f"{type(e).__name__}: {e}"}), 500
+
+
+@app.route("/api/vectordb/summary")
+def vectordb_summary():
+    try:
+        return jsonify(vectordb.get_store().summary())
+    except Exception as e:
+        return _vdb_error(e)
+
+
+@app.route("/api/vectordb/docs")
+def vectordb_docs():
+    try:
+        limit = min(int(request.args.get("limit", 200)), 1000)
+        docs = vectordb.get_store().docs(request.args.get("dataset"), request.args.get("entity"), limit)
+        return jsonify({"docs": docs})
+    except Exception as e:
+        return _vdb_error(e)
+
+
+@app.route("/api/vectordb/search", methods=["POST"])
+def vectordb_search():
+    body = request.json or {}
+    if not (body.get("query") or "").strip():
+        return jsonify({"error": "query is required"}), 400
+    try:
+        hits = vectordb.get_store().search(body["query"], body.get("dataset") or None,
+                                           body.get("entity") or None, min(int(body.get("top_k") or 10), 50))
+        return jsonify({"hits": hits})
+    except Exception as e:
+        return _vdb_error(e)
+
+
+@app.route("/api/vectordb/delete", methods=["POST"])
+def vectordb_delete():
+    body = request.json or {}
+    if not body.get("dataset") or not body.get("entity"):
+        return jsonify({"error": "dataset and entity are required"}), 400
+    try:
+        return jsonify({"deleted": vectordb.get_store().delete_entity(body["dataset"], body["entity"])})
+    except Exception as e:
+        return _vdb_error(e)
+
+
 if __name__ == "__main__":
     vectordb.ensure_server()  # local milvus-lite on 127.0.0.1:19530 (reused if already running)
-    print("Research pipeline server → http://localhost:8080  (/setup, /research)")
+    print("Research pipeline server → http://localhost:8080  (/setup, /research, /vectordb)")
     app.run(host="0.0.0.0", port=8080, threaded=True)

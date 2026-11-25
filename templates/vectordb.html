@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vector Store</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
+            background: #0a0a0a; color: #e0e0e0; padding: 20px; line-height: 1.6;
+        }
+        .container { max-width: 1400px; margin: 0 auto; }
+        header { margin-bottom: 24px; display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+        h1 { font-size: 24px; font-weight: 500; color: #fff; letter-spacing: -0.5px; margin-bottom: 6px; }
+        h2 { font-size: 13px; font-weight: 500; color: #888; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 12px; }
+        .subtitle { font-size: 13px; color: #666; }
+        .subtitle code { color: #aaa; }
+        a { color: #00ff88; text-decoration: none; }
+        a:hover { text-decoration: underline; }
+        .header-actions { display: flex; gap: 16px; font-size: 13px; }
+
+        .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 20px; }
+        .stat { background: #1a1a1a; border: 1px solid #2a2a2a; border-radius: 8px; padding: 14px 16px; }
+        .stat .label { font-size: 11px; color: #666; text-transform: uppercase; letter-spacing: 0.5px; }
+        .stat .value { font-size: 20px; color: #fff; font-variant-numeric: tabular-nums; word-break: break-all; }
+        .stat .value.small { font-size: 13px; padding-top: 6px; color: #ccc; }
+
+        .layout { display: grid; grid-template-columns: 320px 1fr; gap: 20px; align-items: start; }
+        .panel { background: #1a1a1a; border: 1px solid #2a2a2a; border-radius: 8px; padding: 16px; }
+
+        input, select, button { font: inherit; font-size: 13px; }
+        input[type=text], select {
+            background: #0f0f0f; border: 1px solid #333; color: #e0e0e0; border-radius: 6px; padding: 8px 10px; width: 100%;
+        }
+        input[type=text]:focus, select:focus { outline: none; border-color: #00ff88; }
+        button {
+            background: #00ff88; color: #000; border: 0; border-radius: 6px; padding: 8px 14px; cursor: pointer; font-weight: 500;
+        }
+        button.secondary { background: transparent; color: #aaa; border: 1px solid #333; }
+        button.danger { background: transparent; color: #ff6b6b; border: 1px solid #5a2a2a; }
+        button:disabled { opacity: 0.5; cursor: default; }
+
+        .tree { max-height: 65vh; overflow-y: auto; margin-top: 10px; }
+        .dataset { margin-bottom: 10px; }
+        .dataset-name { font-size: 12px; color: #888; padding: 4px 0; display: flex; justify-content: space-between; cursor: pointer; }
+        .entity {
+            display: flex; justify-content: space-between; gap: 8px; padding: 6px 10px; border-radius: 6px;
+            font-size: 13px; cursor: pointer; color: #ccc;
+        }
+        .entity:hover { background: #222; }
+        .entity.active { background: #00ff8822; color: #fff; }
+        .count { color: #666; font-variant-numeric: tabular-nums; flex-shrink: 0; }
+
+        .search-row { display: grid; grid-template-columns: 1fr 180px 80px auto; gap: 8px; }
+        .scope-note { font-size: 12px; color: #666; margin-top: 8px; }
+
+        .results { margin-top: 16px; display: flex; flex-direction: column; gap: 10px; }
+        .doc { background: #121212; border: 1px solid #262626; border-radius: 8px; padding: 12px 14px; }
+        .doc-meta { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 12px; margin-bottom: 6px; }
+        .badge { background: #262626; color: #aaa; border-radius: 4px; padding: 1px 6px; font-size: 11px; }
+        .badge.score { background: #00ff8822; color: #00ff88; font-variant-numeric: tabular-nums; }
+        .doc-url { color: #00ff88; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+        .doc-text { font-size: 13px; color: #bbb; white-space: pre-wrap; word-break: break-word; }
+        .doc-text.clamped { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+        .toggle { font-size: 12px; color: #666; cursor: pointer; margin-top: 4px; display: inline-block; }
+        .section-head { display: flex; justify-content: space-between; align-items: center; margin-top: 24px; gap: 8px; flex-wrap: wrap; }
+        .empty, .error { color: #666; font-size: 13px; padding: 16px 0; }
+        .error { color: #ff6b6b; }
+        .hint { font-size: 12px; color: #666; margin-top: 16px; line-height: 1.7; }
+        .hint code { background: #0f0f0f; padding: 1px 5px; border-radius: 4px; color: #aaa; }
+
+        @media (max-width: 900px) {
+            .layout { grid-template-columns: 1fr; }
+            .search-row { grid-template-columns: 1fr 1fr; }
+            .search-row input[type=text] { grid-column: 1 / -1; }
+            .tree { max-height: 40vh; }
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <header>
+        <div>
+            <h1>Vector Store</h1>
+            <p class="subtitle" id="subtitle">Connecting…</p>
+        </div>
+        <div class="header-actions">
+            <a href="/setup">Setup</a>
+            <a href="/research">Research</a>
+            <a href="#" id="refresh">Refresh</a>
+        </div>
+    </header>
+
+    <div class="stats" id="stats"></div>
+
+    <div class="layout">
+        <aside class="panel">
+            <h2>Entities</h2>
+            <input type="text" id="filter" placeholder="Filter entities…">
+            <div class="tree" id="tree"><div class="empty">Loading…</div></div>
+            <p class="hint">
+                Browse the same data in <b>Attu</b> (Milvus GUI):<br>
+                <code>docker run -d -p 8000:3000 zilliz/attu:v3.0.1</code><br>
+                then open <a href="http://localhost:8000" target="_blank" rel="noopener">localhost:8000</a>
+                and connect to <code>host.docker.internal:19530</code> (auth: None).
+            </p>
+        </aside>
+
+        <main class="panel">
+            <h2>Semantic search</h2>
+            <form class="search-row" id="search-form">
+                <input type="text" id="query" placeholder="e.g. where did they get their PhD?" autocomplete="off">
+                <select id="scope"></select>
+                <select id="topk">
+                    <option>5</option><option selected>10</option><option>20</option>
+                </select>
+                <button type="submit" id="search-btn">Search</button>
+            </form>
+            <p class="scope-note">Same embedding model and cosine similarity the pipeline uses for retrieval.</p>
+            <div class="results" id="search-results"></div>
+
+            <div class="section-head">
+                <h2 id="docs-title" style="margin:0">Documents</h2>
+                <button class="danger" id="delete-btn" hidden>Delete this entity's documents</button>
+            </div>
+            <div class="results" id="docs"><div class="empty">Select an entity on the left to see its stored documents.</div></div>
+        </main>
+    </div>
+</div>
+
+<script>
+    const state = { summary: null, dataset: null, entity: null };
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+    async function api(path, body) {
+        const res = await fetch(path, body ? {
+            method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)
+        } : undefined);
+        const data = await res.json();
+        if (!res.ok || data.error) throw new Error(data.error || res.statusText);
+        return data;
+    }
+
+    function stat(label, value, small) {
+        return `<div class="stat"><div class="label">${esc(label)}</div><div class="value${small ? ' small' : ''}">${esc(value)}</div></div>`;
+    }
+
+    async function loadSummary() {
+        try {
+            const s = state.summary = await api('/api/vectordb/summary');
+            $('subtitle').innerHTML = `Milvus at <code>${esc(s.uri)}</code> · collection <code>${esc(s.collection)}</code>` +
+                (s.managed_server ? ` · data in <code>${esc(s.data_dir)}</code>` : '');
+            const datasets = Object.keys(s.datasets);
+            const entities = datasets.reduce((n, d) => n + Object.keys(s.datasets[d]).length, 0);
+            $('stats').innerHTML = s.exists
+                ? stat('Documents', s.total) + stat('Entities', entities) + stat('Datasets', datasets.length) +
+                  stat('Embedding', `${s.embedding_model} · ${s.dim}d`, true) + stat('Index', s.index, true)
+                : stat('Documents', 0) + stat('Status', 'Collection is created on the first research run', true);
+            renderTree();
+            renderScope();
+        } catch (e) {
+            $('subtitle').textContent = 'Vector store unavailable';
+            $('tree').innerHTML = `<div class="error">${esc(e.message)}</div>`;
+        }
+    }
+
+    function renderTree() {
+        const s = state.summary, q = $('filter').value.toLowerCase();
+        const parts = Object.entries(s.datasets).map(([ds, ents]) => {
+            const rows = Object.entries(ents).filter(([e]) => e.toLowerCase().includes(q)).map(([e, n]) => {
+                const active = ds === state.dataset && e === state.entity ? ' active' : '';
+                return `<div class="entity${active}" data-ds="${esc(ds)}" data-entity="${esc(e)}"><span>${esc(e)}</span><span class="count">${n}</span></div>`;
+            });
+            if (!rows.length) return '';
+            const total = Object.values(ents).reduce((a, b) => a + b, 0);
+            return `<div class="dataset"><div class="dataset-name"><span>${esc(ds)}</span><span class="count">${total}</span></div>${rows.join('')}</div>`;
+        }).join('');
+        $('tree').innerHTML = parts || `<div class="empty">${s.total ? 'No matches.' : 'Empty. Run a research job to fill it.'}</div>`;
+    }
+
+    function renderScope() {
+        const prev = $('scope').value;
+        const opts = [['all', 'All documents']];
+        for (const ds of Object.keys(state.summary.datasets)) opts.push([`ds:${ds}`, `Dataset: ${ds}`]);
+        if (state.entity) opts.push(['entity', `Entity: ${state.entity}`]);
+        $('scope').innerHTML = opts.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join('');
+        $('scope').value = opts.some(([v]) => v === prev) ? prev : (state.entity ? 'entity' : 'all');
+    }
+
+    function docCard(d, withScore) {
+        const meta = [
+            withScore ? `<span class="badge score">${d.score.toFixed(3)}</span>` : '',
+            `<span class="badge">${esc(d.query_type)}</span>`,
+            withScore ? `<span class="badge">${esc(d.entity_id)}</span>` : '',
+            /^https?:/.test(d.url) ? `<a class="doc-url" href="${esc(d.url)}" target="_blank" rel="noopener">${esc(d.url)}</a>`
+                                   : `<span class="doc-url">${esc(d.url)}</span>`,
+        ].join('');
+        const long = (d.text || '').length > 400;
+        return `<div class="doc"><div class="doc-meta">${meta}</div>
+            <div class="doc-text${long ? ' clamped' : ''}">${esc(d.text)}</div>
+            ${long ? '<span class="toggle">Show more</span>' : ''}</div>`;
+    }
+
+    async function selectEntity(ds, entity) {
+        state.dataset = ds; state.entity = entity;
+        renderTree(); renderScope();
+        $('docs-title').textContent = `Documents · ${entity}`;
+        $('delete-btn').hidden = false;
+        $('docs').innerHTML = '<div class="empty">Loading…</div>';
+        try {
+            const { docs } = await api(`/api/vectordb/docs?dataset=${encodeURIComponent(ds)}&entity=${encodeURIComponent(entity)}&limit=500`);
+            $('docs').innerHTML = docs.length ? docs.map(d => docCard(d, false)).join('') : '<div class="empty">No documents.</div>';
+        } catch (e) {
+            $('docs').innerHTML = `<div class="error">${esc(e.message)}</div>`;
+        }
+    }
+
+    $('tree').addEventListener('click', (e) => {
+        const row = e.target.closest('.entity');
+        if (row) selectEntity(row.dataset.ds, row.dataset.entity);
+    });
+    document.addEventListener('click', (e) => {
+        if (!e.target.classList.contains('toggle')) return;
+        const text = e.target.previousElementSibling;
+        text.classList.toggle('clamped');
+        e.target.textContent = text.classList.contains('clamped') ? 'Show more' : 'Show less';
+    });
+    $('filter').addEventListener('input', renderTree);
+    $('refresh').addEventListener('click', (e) => { e.preventDefault(); loadSummary(); });
+
+    $('search-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const query = $('query').value.trim();
+        if (!query) return;
+        const scope = $('scope').value, body = { query, top_k: +$('topk').value };
+        if (scope.startsWith('ds:')) body.dataset = scope.slice(3);
+        if (scope === 'entity') { body.dataset = state.dataset; body.entity = state.entity; }
+        $('search-btn').disabled = true;
+        $('search-results').innerHTML = '<div class="empty">Searching…</div>';
+        try {
+            const { hits } = await api('/api/vectordb/search', body);
+            $('search-results').innerHTML = hits.length ? hits.map(h => docCard(h, true)).join('') : '<div class="empty">No results.</div>';
+        } catch (err) {
+            $('search-results').innerHTML = `<div class="error">${esc(err.message)}</div>`;
+        } finally {
+            $('search-btn').disabled = false;
+        }
+    });
+
+    $('delete-btn').addEventListener('click', async () => {
+        if (!state.entity || !confirm(`Delete all stored documents for "${state.entity}" (${state.dataset})?`)) return;
+        try {
+            await api('/api/vectordb/delete', { dataset: state.dataset, entity: state.entity });
+            state.entity = null; state.dataset = null;
+            $('delete-btn').hidden = true;
+            $('docs-title').textContent = 'Documents';
+            $('docs').innerHTML = '<div class="empty">Deleted.</div>';
+            loadSummary();
+        } catch (e) {
+            alert(e.message);
+        }
+    });
+
+    loadSummary();
+</script>
+</body>
+</html>
