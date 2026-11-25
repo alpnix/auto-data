@@ -117,6 +117,35 @@ def get_config():
     })
 
 
+def _accuracy_report(results, ground_truth, fields):
+    """Overall + per-field accuracy over the entities that have ground truth."""
+    report = evaluator.evaluate_batch(results, ground_truth, fields)
+    per_field = {}
+    for ev in report["entities"]:
+        for key, r in ev["fields"].items():
+            if r["status"] == "no_ground_truth":
+                continue
+            c = per_field.setdefault(key, {"scored": 0, "exact": 0, "semantic": 0, "f1_sum": 0.0})
+            c["scored"] += 1
+            c["exact"] += bool(r.get("exact_match"))
+            c["semantic"] += bool(r.get("f1_match")) and not r.get("exact_match")
+            c["f1_sum"] += r.get("f1_score") or 0.0
+    for c in per_field.values():
+        c["accuracy"] = round((c["exact"] + c["semantic"]) / c["scored"], 3)
+        c["avg_f1"] = round(c.pop("f1_sum") / c["scored"], 3)
+    o = report["overall_summary"]
+    return {
+        "exact_accuracy": None if o.get("exact_accuracy") is None else round(o["exact_accuracy"], 3),
+        "overall_accuracy": None if o.get("overall_accuracy") is None else round(o["overall_accuracy"], 3),
+        "fields_scored": o.get("total_fields", 0) - o.get("no_ground_truth", 0),
+        "exact_matches": o.get("exact_matches", 0),
+        "semantic_matches": o.get("semantic_matches", 0),
+        "misses": o.get("misses", 0),
+        "missing": o.get("missing", 0),
+        "per_field": per_field,
+    }, report
+
+
 @app.route("/api/research/process")
 def research_process():
     model = request.args.get("model", DEFAULT_MODEL)
@@ -140,6 +169,7 @@ def research_process():
             folder = manager.create_session_folder()
             for idx, entity in enumerate(entities):
                 yield sse("start", {"index": idx, "entity": entity})
+                entity_started, cost_before = time.time(), pipeline.metrics()
 
                 # Run the entity in a worker thread so its progress events stream live.
                 events: "queue.Queue" = queue.Queue()
@@ -166,21 +196,51 @@ def research_process():
                 if entity_id in ground_truth and "error" not in result["extracted_info"]:
                     evaluation = evaluator.evaluate_entity(entity_id, result["extracted_info"], ground_truth[entity_id], fields)
 
+                now = pipeline.metrics()
+                result["metrics"] = {
+                    "seconds": round(time.time() - entity_started, 1),
+                    "llm_calls": now["llm_calls"] - cost_before["llm_calls"],
+                    "input_tokens": now["input_tokens"] - cost_before["input_tokens"],
+                    "output_tokens": now["output_tokens"] - cost_before["output_tokens"],
+                    "serper_credits": now["serper_credits"] - cost_before["serper_credits"],
+                    "cost_usd": None if now["total_cost_usd"] is None
+                    else round(now["total_cost_usd"] - (cost_before["total_cost_usd"] or 0), 6),
+                }
                 results.append(result)
                 sources.update(s["url"] for s in result["sources"])
+                accuracy, _ = _accuracy_report(results, ground_truth, fields)
                 yield sse("complete", {"index": idx, "documents": result["documents_collected"],
-                                       "extracted_info": result["extracted_info"], "evaluation": evaluation})
+                                       "extracted_info": result["extracted_info"], "evaluation": evaluation,
+                                       "metrics": result["metrics"]})
                 yield sse("stats", {"total_documents": sum(r["documents_collected"] for r in results),
                                     "unique_sources": len(sources),
-                                    "completion": int((idx + 1) / len(entities) * 100)})
+                                    "completion": int((idx + 1) / len(entities) * 100),
+                                    "elapsed_seconds": round(time.time() - started, 1),
+                                    "accuracy": accuracy["overall_accuracy"],
+                                    "exact_accuracy": accuracy["exact_accuracy"],
+                                    **now})
 
+            metrics = pipeline.metrics()
+            accuracy, report = _accuracy_report(results, ground_truth, fields)
+            elapsed = time.time() - started
             stats = {"total_entities": len(results),
                      "total_documents": sum(r["documents_collected"] for r in results),
                      "unique_sources": len(sources),
                      "total_searches": pipeline.search_count,
-                     "processing_time": f"{time.time() - started:.1f} seconds"}
+                     "processing_time": f"{elapsed:.1f} seconds",
+                     "seconds_per_entity": round(elapsed / len(results), 1),
+                     **metrics,
+                     "cost_per_entity_usd": None if metrics["total_cost_usd"] is None
+                     else round(metrics["total_cost_usd"] / len(results), 6),
+                     "exact_accuracy": accuracy["exact_accuracy"],
+                     "overall_accuracy": accuracy["overall_accuracy"],
+                     "fields_scored": accuracy["fields_scored"]}
             files = manager.save_session(results, stats, folder)
-            yield sse("done", {"total": len(results), "searches": pipeline.search_count})
+            (folder / "evaluation.json").write_text(json.dumps({"summary": accuracy, "entities": report["entities"]},
+                                                               indent=2, ensure_ascii=False, default=str))
+            files["evaluation"] = str(folder / "evaluation.json")
+            yield sse("done", {"total": len(results), "searches": pipeline.search_count,
+                               "stats": stats, "per_field": accuracy["per_field"]})
             yield sse("saved", {"session_folder": str(folder), "files": files})
         except Exception as e:
             import traceback

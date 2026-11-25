@@ -25,11 +25,16 @@ from dotenv import load_dotenv
 
 from agents.research.config import get_entity_display, get_entity_primary_value, get_entity_schema, load_config
 from agents.research.vectordb import VectorStore, get_embedder, get_store
-from core.llm import DEFAULT_MODEL, MODEL_CONFIGS, build_llm_client, chat_json
+from core.llm import DEFAULT_MODEL, MODEL_CONFIGS, build_llm_client, chat_json, estimate_cost
 
 load_dotenv()
 
 MISSING_MARKERS = ("not available", "unable to retrieve")
+
+# Search list prices (checked 2026-11-24): Serper starter pack $50 / 50k credits (1 credit per query
+# of <=10 results; the first 2,500 are free); Google Custom Search $5 per 1k queries beyond 100/day.
+SERPER_USD_PER_CREDIT = 0.001
+GOOGLE_CSE_USD_PER_QUERY = 0.005
 
 # URL suffixes that are never worth fetching as HTML.
 SKIP_EXTENSIONS = (
@@ -55,6 +60,8 @@ class ResearchPipeline:
         self.google_key = os.getenv("GOOGLE_CUSTOM_SEARCH_KEY")
         self.google_cse = os.getenv("GOOGLE_CSE_ID")
         self.search_count = 0
+        self.serper_credits = 0
+        self.google_queries = 0
 
     # ── lifecycle ────────────────────────────────────────────────────────────
 
@@ -73,6 +80,24 @@ class ResearchPipeline:
 
     def cleanup(self):
         """Nothing to release: the shared vector store and embedder live for the whole process."""
+
+    def metrics(self) -> Dict:
+        """Usage and estimated USD cost so far. Embeddings, scraping and the vector store run
+        locally and cost nothing; LLM and search costs are list-price estimates."""
+        usage = dict(getattr(self.llm, "usage", None) or {"calls": 0, "input_tokens": 0, "output_tokens": 0})
+        llm_cost = estimate_cost(self.model, usage)
+        search_cost = self.serper_credits * SERPER_USD_PER_CREDIT + self.google_queries * GOOGLE_CSE_USD_PER_QUERY
+        return {
+            "model": self.model,
+            "llm_calls": usage["calls"],
+            "input_tokens": usage["input_tokens"],
+            "output_tokens": usage["output_tokens"],
+            "llm_cost_usd": None if llm_cost is None else round(llm_cost, 6),
+            "searches": self.search_count,
+            "serper_credits": self.serper_credits,
+            "search_cost_usd": round(search_cost, 6),
+            "total_cost_usd": None if llm_cost is None else round(llm_cost + search_cost, 6),
+        }
 
     # ── search ───────────────────────────────────────────────────────────────
 
@@ -114,9 +139,11 @@ class ResearchPipeline:
             r = requests.post("https://google.serper.dev/search", timeout=10,
                               headers={"X-API-KEY": self.serper_key}, json={"q": query, "num": num})
             r.raise_for_status()
+            data = r.json()
             self.search_count += 1
+            self.serper_credits += int(data.get("credits", 1) or 1)  # Serper reports credits used
             return [{"title": x.get("title", ""), "url": x.get("link", ""), "description": x.get("snippet", "")}
-                    for x in r.json().get("organic", [])]
+                    for x in data.get("organic", [])]
         except Exception as e:
             print(f"[ERROR] Serper: {e}")
             return []
@@ -127,6 +154,7 @@ class ResearchPipeline:
                              params={"key": self.google_key, "cx": self.google_cse, "q": query, "num": num})
             r.raise_for_status()
             self.search_count += 1
+            self.google_queries += 1
             return [{"title": x.get("title", ""), "url": x.get("link", ""), "description": x.get("snippet", "")}
                     for x in r.json().get("items", [])]
         except Exception as e:

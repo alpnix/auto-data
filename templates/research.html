@@ -371,6 +371,20 @@
             padding: 8px 10px; font-size: 12px; width: 64px; outline: none;
         }
         .limit-input:focus { border-color: #00ff88; }
+        .stats-bar { flex-wrap: wrap; gap: 12px; }
+        .stat-sub { display: block; font-size: 10px; color: #555; margin-top: 2px; }
+        .metrics-panel {
+            background: #1a1a1a; border: 1px solid #2a2a2a; border-radius: 8px;
+            padding: 20px; margin-top: 20px; display: none;
+        }
+        .metrics-panel.show { display: block; }
+        .metrics-panel h3 { font-size: 13px; font-weight: 500; color: #888; text-transform: uppercase;
+            letter-spacing: 0.5px; margin-bottom: 12px; }
+        .metrics-table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+        .metrics-table th { text-align: left; color: #666; font-weight: 500; padding: 6px 8px; border-bottom: 1px solid #2a2a2a; }
+        .metrics-table td { padding: 6px 8px; border-bottom: 1px solid #222; }
+        .acc-bar { display: inline-block; height: 6px; border-radius: 3px; background: #00ff88; vertical-align: middle; margin-right: 8px; }
+        .metrics-note { font-size: 11px; color: #555; margin-top: 12px; }
 
         .saved-info {
             background: #1a1a1a;
@@ -496,6 +510,32 @@
                 <span class="stat-value" id="completion-pct">0%</span>
                 <span class="stat-label">Completion</span>
             </div>
+            <div class="stat">
+                <span class="stat-value" id="accuracy-pct">–</span>
+                <span class="stat-label">Accuracy</span>
+                <span class="stat-sub" id="accuracy-sub">vs ground truth</span>
+            </div>
+            <div class="stat">
+                <span class="stat-value" id="cost-usd">$0</span>
+                <span class="stat-label">Cost (est.)</span>
+                <span class="stat-sub" id="cost-sub"></span>
+            </div>
+            <div class="stat">
+                <span class="stat-value" id="token-count">0</span>
+                <span class="stat-label">LLM tokens</span>
+                <span class="stat-sub" id="token-sub"></span>
+            </div>
+            <div class="stat">
+                <span class="stat-value" id="elapsed">0s</span>
+                <span class="stat-label">Elapsed</span>
+                <span class="stat-sub" id="elapsed-sub"></span>
+            </div>
+        </div>
+
+        <div class="metrics-panel" id="metrics-panel">
+            <h3>Accuracy by field</h3>
+            <table class="metrics-table" id="field-table"></table>
+            <p class="metrics-note" id="metrics-note"></p>
         </div>
 
         <div class="saved-info" id="saved-info">
@@ -509,6 +549,9 @@
         let eventSource = null;
         let isRunning = false;
 
+        const fmtUsd = (v) => v == null ? 'n/a' : (v < 0.01 ? '$' + v.toFixed(4) : '$' + v.toFixed(3));
+        const fmtPct = (v) => v == null ? '–' : Math.round(v * 100) + '%';
+        const fmtNum = (v) => (v || 0).toLocaleString();
         function runEntities() {
             const n = parseInt(document.getElementById('limit-input').value, 10);
             return n > 0 ? config.entities.slice(0, n) : config.entities;
@@ -760,6 +803,7 @@
             // Reset cards (only the entities this run will process)
             const entities = runEntities();
             setupEntityCards(entities);
+            document.getElementById('metrics-panel').classList.remove('show');
             document.getElementById('saved-info').classList.remove('show');
             document.getElementById('limit-input').disabled = true;
 
@@ -805,7 +849,8 @@
 
             eventSource.addEventListener('complete', (e) => {
                 const data = JSON.parse(e.data);
-                addLog(data.index, `Complete! ${data.documents} docs`, 'success');
+                const m = data.metrics || {};
+                addLog(data.index, `Complete! ${data.documents} docs · ${m.seconds ?? '?'}s · ${fmtUsd(m.cost_usd)} · ${fmtNum((m.input_tokens || 0) + (m.output_tokens || 0))} tokens`, 'success');
                 updateBadge(data.index, 'Complete');
                 updateProgress(data.index, 100);
                 displayResults(data.index, data.extracted_info, data.evaluation);
@@ -816,9 +861,30 @@
                 document.getElementById('total-docs').textContent = data.total_documents;
                 document.getElementById('total-sources').textContent = data.unique_sources;
                 document.getElementById('completion-pct').textContent = data.completion + '%';
+                document.getElementById('accuracy-pct').textContent = fmtPct(data.accuracy);
+                document.getElementById('accuracy-sub').textContent = data.exact_accuracy == null ? 'vs ground truth' : `${fmtPct(data.exact_accuracy)} exact match`;
+                document.getElementById('cost-usd').textContent = fmtUsd(data.total_cost_usd);
+                document.getElementById('cost-sub').textContent = `LLM ${fmtUsd(data.llm_cost_usd)} · search ${fmtUsd(data.search_cost_usd)}`;
+                document.getElementById('token-count').textContent = fmtNum(data.input_tokens + data.output_tokens);
+                document.getElementById('token-sub').textContent = `${fmtNum(data.input_tokens)} in · ${fmtNum(data.output_tokens)} out · ${data.llm_calls} calls`;
+                document.getElementById('elapsed').textContent = Math.round(data.elapsed_seconds) + 's';
+                document.getElementById('elapsed-sub').textContent = `${data.searches} searches`;
             });
 
             eventSource.addEventListener('done', (e) => {
+                const d = JSON.parse(e.data), st = d.stats || {};
+                const rows = Object.entries(d.per_field || {}).map(([key, c]) => {
+                    const label = (config.fields.find(f => f.key === key) || {}).label || key;
+                    return `<tr><td>${label}</td><td><span class="acc-bar" style="width:${Math.round(c.accuracy * 80)}px"></span>${fmtPct(c.accuracy)}</td>
+                        <td>${c.exact}/${c.scored}</td><td>${c.semantic}</td><td>${c.avg_f1.toFixed(2)}</td></tr>`;
+                }).join('');
+                document.getElementById('field-table').innerHTML =
+                    `<tr><th>Field</th><th>Accuracy</th><th>Exact</th><th>Close (F1≥threshold)</th><th>Avg F1</th></tr>${rows}`;
+                document.getElementById('metrics-note').textContent =
+                    `${st.total_entities} entities · ${fmtPct(st.overall_accuracy)} accurate (${fmtPct(st.exact_accuracy)} exact) over ${st.fields_scored} scored fields · ` +
+                    `${fmtUsd(st.cost_per_entity_usd)} and ${st.seconds_per_entity}s per entity · model ${st.model}. ` +
+                    `Costs are list-price estimates; embeddings, scraping and the vector store run locally for free.`;
+                document.getElementById('metrics-panel').classList.add('show');
                 document.getElementById('status-indicator').classList.remove('running');
                 document.getElementById('status-indicator').classList.add('complete');
                 document.getElementById('status-text').textContent = 'Complete';
