@@ -1,4 +1,5 @@
 flask>=3.0.0                 # web server + SSE
+anthropic>=2.0.0             # Claude (direct API)
 openai>=2.0.0                # OpenAI-compatible client (DeepSeek, OpenAI)
 python-dotenv>=1.0.0         # load API keys from .env
 requests>=2.31.0             # search APIs + page fetching

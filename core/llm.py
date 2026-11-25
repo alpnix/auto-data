@@ -1,8 +1,9 @@
 """
 LLM access shared by the setup agent and the research pipeline.
 
-Two provider families are supported behind one tiny interface:
-  openai   any OpenAI-compatible HTTP API (OpenAI, DeepSeek), authenticated with an API key
+Three provider families are supported behind one tiny interface:
+  anthropic  Claude via the official Anthropic SDK, authenticated with ANTHROPIC_API_KEY
+  openai     any OpenAI-compatible HTTP API (OpenAI, DeepSeek), authenticated with an API key
   bedrock  Amazon Bedrock via the Converse API, authenticated with normal AWS credentials
            (AWS_PROFILE / access keys / instance role) — or, if AWS_BEARER_TOKEN_BEDROCK is
            set, via Bedrock's OpenAI-compatible endpoint with that key
@@ -37,6 +38,11 @@ MODEL_CONFIGS: Dict[str, Dict] = {
     "deepseek.v3.2":                                  {"provider": "bedrock", "label": "Bedrock · DeepSeek V3.2"},
     "us.meta.llama3-3-70b-instruct-v1:0":             {"provider": "bedrock", "label": "Bedrock · Llama 3.3 70B"},
     # ── Direct APIs ──
+    "claude-haiku-5-5":  {"provider": "anthropic", "label": "Claude Haiku 5.5 (direct)", "env_keys": ["ANTHROPIC_API_KEY"]},
+    "claude-sonnet-5-5": {"provider": "anthropic", "label": "Claude Sonnet 5.5 (direct)", "env_keys": ["ANTHROPIC_API_KEY"],
+                          "fallbacks": True},
+    "claude-opus-5-5":   {"provider": "anthropic", "label": "Claude Opus 5.5 (direct)", "env_keys": ["ANTHROPIC_API_KEY"],
+                          "fallbacks": True},
     "deepseek-chat": {"provider": "openai", "label": "DeepSeek Chat (direct)", "base_url": "https://api.deepseek.com",
                       "env_keys": ["DEEPSEEK_API_KEY", "DEEPSEEK_API"]},
     "gpt-4o-mini":   {"provider": "openai", "label": "OpenAI GPT-4o Mini", "base_url": None, "env_keys": ["OPENAI_API_KEY"]},
@@ -94,6 +100,41 @@ class OpenAICompatClient:
         return response.choices[0].message.content or ""
 
 
+class AnthropicClient:
+    """Claude via the official Anthropic SDK (Messages API).
+
+    Current Claude models think adaptively and thinking tokens count against max_tokens, so the
+    caller's budget (sized for the visible answer) gets fixed headroom on top. Effort is "low":
+    extraction and config drafting don't benefit from deep reasoning.
+    """
+
+    THINKING_HEADROOM = 8000
+
+    def __init__(self, model_id: str, api_key: str, fallbacks: bool = False):
+        import anthropic
+        self.client = anthropic.Anthropic(api_key=api_key)
+        self.model_id = model_id
+        self.fallbacks = fallbacks
+
+    def complete(self, system: str, user: str, max_tokens: int) -> str:
+        kwargs = dict(
+            model=self.model_id,
+            max_tokens=max_tokens + self.THINKING_HEADROOM,
+            system=system,
+            messages=[{"role": "user", "content": user}],
+            output_config={"effort": "low"},
+        )
+        if self.fallbacks:
+            # On a safety-classifier decline, the API re-runs the request on a fallback model.
+            response = self.client.beta.messages.create(
+                betas=["server-side-fallback-2026-07-01"], fallbacks="default", **kwargs)
+        else:
+            response = self.client.messages.create(**kwargs)
+        if response.stop_reason == "refusal":
+            return ""
+        return "".join(block.text for block in response.content if block.type == "text")
+
+
 class BedrockClient:
     """Amazon Bedrock Converse API with SigV4 (standard AWS credential chain)."""
 
@@ -127,6 +168,8 @@ def build_llm_client(model_id: str):
     api_key = _api_key_for(cfg)
     if not api_key:
         raise ValueError(f"No API key for {model_id} (tried {cfg['env_keys']})")
+    if cfg["provider"] == "anthropic":
+        return AnthropicClient(model_id, api_key, cfg.get("fallbacks", False))
     return OpenAICompatClient(model_id, api_key, cfg.get("base_url"), cfg.get("use_completion_tokens", False))
 
 
