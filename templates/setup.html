@@ -434,7 +434,7 @@ Example:
             <!-- Success Banner -->
             <div class="success-banner" id="success-banner">
                 <h3>Configuration Applied!</h3>
-                <p>pipeline_config.py has been updated with your new dataset configuration.</p>
+                <p>config/pipeline_config.py has been updated with your new dataset configuration.</p>
                 <p><a href="/research">Go to Research Dashboard →</a></p>
             </div>
         </div>
@@ -698,7 +698,7 @@ Example:
             btn.disabled = true;
             btn.textContent = 'Applying...';
 
-            addLog('[INFO] Writing configuration to pipeline_config.py...');
+            addLog('[INFO] Writing configuration to config/pipeline_config.py...');
 
             try {
                 const response = await fetch('/api/setup/apply', {

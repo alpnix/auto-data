@@ -1,5 +1,5 @@
 """
-Inspect saved runs in research_results/.
+Inspect saved research runs in results/research/.
 
   python scripts/view_sessions.py                 list all sessions
   python scripts/view_sessions.py <session>       print that session's SUMMARY.txt
@@ -11,9 +11,9 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from core.results_manager import ResultsManager  # noqa: E402
+from agents.research.results import ResultsManager  # noqa: E402
 
-manager = ResultsManager(base_dir=str(Path(__file__).resolve().parent.parent / "research_results"))
+manager = ResultsManager()
 COLUMNS = ["folder", "timestamp", "entity_count", "documents", "searches", "processing_time"]
 
 

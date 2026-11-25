@@ -1,5 +1,5 @@
 """
-Read access to the generated pipeline_config.py.
+Read access to the generated config/pipeline_config.py.
 
 The config file is rewritten by the setup agent while the server is running, so
 every reader calls load_config() to get a freshly reloaded module instead of
@@ -12,15 +12,21 @@ Components:
   get_entity_display        human-readable "field1 - field2" label for logs and reports
 """
 
-import importlib
-from typing import Dict, Optional
+import importlib.util
+from pathlib import Path
+from typing import Dict
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+CONFIG_PATH = PROJECT_ROOT / "config" / "pipeline_config.py"
 
 
 def load_config():
-    """Import (or re-import) pipeline_config from the project root."""
+    """Execute config/pipeline_config.py fresh and return it as a module (None if missing/broken)."""
     try:
-        import pipeline_config
-        return importlib.reload(pipeline_config)
+        spec = importlib.util.spec_from_file_location("pipeline_config", CONFIG_PATH)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
     except Exception:
         return None
 

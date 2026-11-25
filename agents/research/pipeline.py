@@ -2,7 +2,7 @@
 Research pipeline: web search -> scrape -> vector store -> RAG extraction.
 
 Everything dataset-specific (entities, fields, search templates, prompt) comes
-from pipeline_config.py, so the same code runs for people, companies, etc.
+from config/pipeline_config.py, so the same code runs for people, companies, etc.
 
 Components (in the order process_entity() uses them):
   generate_search_queries   fill SEARCH_QUERY_TEMPLATES with the entity's field values
@@ -25,7 +25,7 @@ from dotenv import load_dotenv
 from pymilvus import Collection, CollectionSchema, DataType, FieldSchema, connections, utility
 from sentence_transformers import SentenceTransformer
 
-from core.config_helpers import get_entity_display, get_entity_primary_value, get_entity_schema, load_config
+from agents.research.config import get_entity_display, get_entity_primary_value, get_entity_schema, load_config
 from core.llm import DEFAULT_MODEL, MODEL_CONFIGS, build_llm_client, chat_json
 
 load_dotenv()

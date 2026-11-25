@@ -16,7 +16,7 @@ import string
 from collections import Counter
 from typing import Dict, List, Optional
 
-from core.config_helpers import get_entity_primary_value
+from agents.research.config import get_entity_primary_value
 
 F1_THRESHOLD = 0.5
 MISSING_VALUES = {"", "unknown", "not available", "unable to retrieve"}

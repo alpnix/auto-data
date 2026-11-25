@@ -8,7 +8,7 @@ __pycache__/
 venv/
 
 # Run artifacts (collected data and local vector store)
-research_results/
+results/
 *.db
 
 # Editors / OS
@@ -16,3 +16,4 @@ research_results/
 .idea/
 .DS_Store
 .gstack/
+*.swp

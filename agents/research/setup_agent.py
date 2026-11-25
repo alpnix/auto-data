@@ -1,7 +1,7 @@
 """
-Setup agent: turns a CSV + plain-English instructions into pipeline_config.py.
+Setup agent: turns a CSV + plain-English instructions into config/pipeline_config.py.
 
-The agent may write exactly one file (pipeline_config.py in the project root);
+The agent may write exactly one file (config/pipeline_config.py);
 everything else it produces is returned to the caller for review.
 
 Components (in the order process() runs them):
@@ -21,10 +21,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
+from agents.research.config import CONFIG_PATH
 from core.llm import DEFAULT_MODEL, MODEL_CONFIGS, build_llm_client, chat_json, chat_text
 
-CONFIG_FILENAME = "pipeline_config.py"
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
+CONFIG_FILENAME = CONFIG_PATH.name
 
 # Column names containing one of these are treated as identifying the entity
 # (what we search for) rather than as a value to extract.
@@ -273,13 +273,13 @@ Return JSON: {{"valid": true/false, "issues": ["..."]}}"""
 
     @staticmethod
     def write_config(code: str) -> Tuple[bool, str]:
-        """Compile-check then write pipeline_config.py. This is the agent's only write path."""
+        """Compile-check then write config/pipeline_config.py. This is the agent's only write path."""
         try:
             compile(code, CONFIG_FILENAME, "exec")
         except SyntaxError as e:
             return False, f"Invalid Python syntax: {e}"
-        (PROJECT_ROOT / CONFIG_FILENAME).write_text(code)
-        return True, f"Wrote {CONFIG_FILENAME}"
+        CONFIG_PATH.write_text(code)
+        return True, "Wrote config/pipeline_config.py"
 
     # ── workflow ─────────────────────────────────────────────────────────────
 

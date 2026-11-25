@@ -1,18 +1,18 @@
 """
-Flask server. Run from the project root:  python app.py  ->  http://localhost:8080
+Flask UI for the research agent (agents/research). Run from the project root:  python app.py  ->  http://localhost:8080
 
 Pages
   /            overview.html   project overview
-  /setup       setup.html      drop CSV + instructions, generate and save pipeline_config.py
+  /setup       setup.html      drop CSV + instructions, generate and save config/pipeline_config.py
   /research    research.html   run the pipeline with live progress and evaluation
 
 API
   GET  /api/models            models with an API key configured (+ default)
   POST /api/setup/generate    {instructions, dataset, extra, start_row, end_row, model} -> {success, config, logs}
-  POST /api/setup/apply       {config} -> write pipeline_config.py
+  POST /api/setup/apply       {config} -> write config/pipeline_config.py
   GET  /api/config            current pipeline_config contents for the dashboard
   GET  /api/research/process  Server-Sent Events stream of one full run (?model=)
-  GET  /api/sessions          saved runs under research_results/
+  GET  /api/sessions          saved runs under results/research/
 """
 
 import json
@@ -20,12 +20,12 @@ import time
 
 from flask import Flask, Response, jsonify, render_template, request
 
-from core.agentic_setup import AgenticSetup
-from core.config_helpers import get_entity_display, get_entity_primary_value, get_entity_schema, load_config
-from core.evaluation import Evaluator
+from agents.research.config import get_entity_primary_value, get_entity_schema, load_config
+from agents.research.evaluation import Evaluator
+from agents.research.pipeline import ResearchPipeline
+from agents.research.results import ResultsManager
+from agents.research.setup_agent import AgenticSetup
 from core.llm import DEFAULT_MODEL, get_available_models
-from core.research_pipeline import ResearchPipeline
-from core.results_manager import ResultsManager
 
 app = Flask(__name__)
 evaluator = Evaluator()
@@ -90,7 +90,7 @@ def apply_config():
 def get_config():
     config = load_config()
     if not config:
-        return jsonify({"error": "pipeline_config.py not found or invalid", "entities": [], "fields": []})
+        return jsonify({"error": "config/pipeline_config.py not found or invalid", "entities": [], "fields": []})
     return jsonify({
         "dataset_name": getattr(config, "DATASET_NAME", ""),
         "dataset_description": getattr(config, "DATASET_DESCRIPTION", ""),
