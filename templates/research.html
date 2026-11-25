@@ -366,6 +366,12 @@
             letter-spacing: 1px;
         }
 
+        .limit-input {
+            background: #111; color: #e0e0e0; border: 1px solid #333; border-radius: 6px;
+            padding: 8px 10px; font-size: 12px; width: 64px; outline: none;
+        }
+        .limit-input:focus { border-color: #00ff88; }
+
         .saved-info {
             background: #1a1a1a;
             border: 1px solid #2a2a2a;
@@ -460,6 +466,8 @@
             </div>
             <div class="config-info" id="config-info"></div>
             <div class="model-selector">
+                <label for="limit-input">Entities</label>
+                <input type="number" id="limit-input" class="limit-input" min="1" value="3" title="Run only the first N entities">
                 <label for="model-select">Model</label>
                 <select id="model-select" disabled>
                     <option value="">Loading...</option>
@@ -500,6 +508,11 @@
         let config = null;
         let eventSource = null;
         let isRunning = false;
+
+        function runEntities() {
+            const n = parseInt(document.getElementById('limit-input').value, 10);
+            return n > 0 ? config.entities.slice(0, n) : config.entities;
+        }
 
         // Load models and configuration on page load
         async function loadModels() {
@@ -550,7 +563,8 @@
 
                 // Setup entity cards
                 if (config.entities && config.entities.length > 0) {
-                    setupEntityCards(config.entities);
+                    document.getElementById('limit-input').max = config.entities.length;
+                    setupEntityCards(runEntities());
                     document.getElementById('start-btn').disabled = false;
                     document.getElementById('status-text').textContent = 'Ready';
                 } else {
@@ -743,11 +757,16 @@
             document.getElementById('status-text').textContent = 'Running';
             document.getElementById('stats-bar').classList.add('show');
 
-            // Reset cards
-            setupEntityCards(config.entities);
+            // Reset cards (only the entities this run will process)
+            const entities = runEntities();
+            setupEntityCards(entities);
+            document.getElementById('saved-info').classList.remove('show');
+            document.getElementById('limit-input').disabled = true;
 
-            // Start SSE connection with selected model
-            const url = `/api/research/process${selectedModel ? '?model=' + encodeURIComponent(selectedModel) : ''}`;
+            // Start SSE connection with selected model and entity limit
+            const params = new URLSearchParams({ limit: entities.length });
+            if (selectedModel) params.set('model', selectedModel);
+            const url = `/api/research/process?${params}`;
             eventSource = new EventSource(url);
 
             eventSource.addEventListener('start', (e) => {
@@ -813,6 +832,7 @@
                 isRunning = false;
                 document.getElementById('start-btn').disabled = false;
                 document.getElementById('model-select').disabled = false;
+                document.getElementById('limit-input').disabled = false;
             });
 
             eventSource.addEventListener('error', (e) => {
@@ -826,6 +846,7 @@
                 isRunning = false;
                 document.getElementById('start-btn').disabled = false;
                 document.getElementById('model-select').disabled = false;
+                document.getElementById('limit-input').disabled = false;
             });
 
             eventSource.onerror = () => {
@@ -834,8 +855,13 @@
                 isRunning = false;
                 document.getElementById('start-btn').disabled = false;
                 document.getElementById('model-select').disabled = false;
+                document.getElementById('limit-input').disabled = false;
             };
         }
+
+        document.getElementById('limit-input').addEventListener('input', () => {
+            if (!isRunning && config && config.entities) setupEntityCards(runEntities());
+        });
 
         // Initialize
         loadModels();

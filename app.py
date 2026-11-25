@@ -12,7 +12,7 @@ API
   POST /api/setup/generate    {instructions, dataset, extra, start_row, end_row, model} -> {success, config, logs}
   POST /api/setup/apply       {config} -> write config/pipeline_config.py
   GET  /api/config            current pipeline_config contents for the dashboard
-  GET  /api/research/process  Server-Sent Events stream of one full run (?model=)
+  GET  /api/research/process  Server-Sent Events stream of one full run (?model=&limit=N first entities)
   GET  /api/sessions          saved runs under results/research/
   GET  /api/vectordb/summary  collection info + document counts per dataset / entity
   GET  /api/vectordb/docs     stored documents (?dataset=&entity=&limit=)
@@ -24,6 +24,8 @@ starts on 127.0.0.1:19530 if none is running; Attu can connect to the same addre
 """
 
 import json
+import queue
+import threading
 import time
 
 from flask import Flask, Response, jsonify, render_template, request
@@ -118,12 +120,15 @@ def get_config():
 @app.route("/api/research/process")
 def research_process():
     model = request.args.get("model", DEFAULT_MODEL)
+    limit = request.args.get("limit", type=int)
 
     def stream():
         config = load_config()
         entities = getattr(config, "TARGET_ENTITIES", []) if config else []
         fields = getattr(config, "EXTRACTION_FIELDS", []) if config else []
         ground_truth = getattr(config, "GROUND_TRUTH", {}) if config else {}
+        if limit and limit > 0:
+            entities = entities[:limit]
         if not entities:
             yield sse("error", {"error": "No entities configured — run Setup first"})
             return
@@ -136,11 +141,25 @@ def research_process():
             for idx, entity in enumerate(entities):
                 yield sse("start", {"index": idx, "entity": entity})
 
-                # process_entity() is synchronous, so progress events are buffered and flushed after.
-                events = []
-                result = pipeline.process_entity(entity, on_event=lambda t, d: events.append((t, {**d, "index": idx})))
-                for event_type, data in events:
-                    yield sse(event_type, data)
+                # Run the entity in a worker thread so its progress events stream live.
+                events: "queue.Queue" = queue.Queue()
+                box = {}
+
+                def work(entity=entity, idx=idx):
+                    try:
+                        box["result"] = pipeline.process_entity(
+                            entity, on_event=lambda t, d: events.put((t, {**d, "index": idx})))
+                    except Exception as exc:  # surfaced below, in the request thread
+                        box["error"] = exc
+                    finally:
+                        events.put(None)
+
+                threading.Thread(target=work, daemon=True).start()
+                while (item := events.get()) is not None:
+                    yield sse(*item)
+                if "error" in box:
+                    raise box["error"]
+                result = box["result"]
 
                 entity_id = get_entity_primary_value(entity, config)
                 evaluation = None
