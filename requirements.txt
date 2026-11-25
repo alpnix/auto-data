@@ -8,3 +8,4 @@ lxml>=5.0.0                  # fast HTML parser for BeautifulSoup
 sentence-transformers>=2.2.2 # BGE embeddings
 pymilvus>=2.3.4              # Milvus Lite vector store
 boto3>=1.35.0                # Amazon Bedrock (Converse API)
+openpyxl>=3.1.0              # read/write the C2i audit workbook
