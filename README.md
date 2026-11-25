@@ -1,8 +1,11 @@
-# c2i-data-collection
+# c2i-research-agent
 
-Dataset-agnostic research pipeline: **CSV + plain-English instructions → auto-generated config → web search → vector store → LLM extraction → scored output.**
+Two web-research agents for C2i (Davidson College), sharing one LLM layer:
 
-Give it a list of entities (people, companies, universities, …) and a description of what you want to know about each one. An LLM writes the pipeline configuration, the pipeline searches the web, stores what it finds in a local vector database, and extracts the requested fields with retrieval-augmented generation. If your CSV already contains some answers, they are used as ground truth and every extraction is scored.
+| Agent | What it does | Entry point | Needs |
+|---|---|---|---|
+| **Research** (`agents/research/`) | Any CSV + plain-English instructions → generated config → web search → vector store → RAG extraction → scored output | `python app.py` (web UI) | a search key + any LLM |
+| **Audit** (`agents/audit/`) | Codes the C2i Selective College Access website audit: one college per conversation, Claude browses the official admissions/aid sites and fills the 36-column workbook row | `python -m agents.audit` (CLI) | `ANTHROPIC_API_KEY` only |
 
 ---
 
@@ -10,85 +13,133 @@ Give it a list of entities (people, companies, universities, …) and a descript
 
 ```bash
 pip install -r requirements.txt
-cp .env.example .env          # add at least one search key and one LLM key (see below)
+cp .env.example .env          # fill in the keys you need (see below)
+```
+
+**Audit agent**
+
+```bash
+python -m agents.audit --limit 3          # pilot on the first 3 colleges; check cost and QA flags
+python -m agents.audit                    # all colleges
+python -m agents.audit --resume results/audit/<run>   # continue / retry failures
+python -m agents.audit --ids C001,C014 --model claude-sonnet-5-5
+```
+
+**Research agent**
+
+```bash
 python app.py                 # http://localhost:8080
 ```
 
-1. **`/setup`** — drop your CSV and instruction text, pick a model, click *Generate*. Review the generated `pipeline_config.py`, then *Apply & Save*.
-2. **`/research`** — pick a model and *Start*. Progress streams live; results land in `research_results/<timestamp>/`.
+1. **`/setup`**: drop your CSV and instruction text, pick a model, click *Generate*. Review the generated config, then *Apply & Save* (writes `config/pipeline_config.py`).
+2. **`/research`**: pick a model and *Start*. Progress streams live; results land in `results/research/<timestamp>/`.
 
-The repo ships with a working `pipeline_config.py` for the sample faculty dataset in `INFERENCE_DATA/`, so step 2 works immediately.
+The repo ships with a working `config/pipeline_config.py` for the sample faculty dataset in `data/faculty/`, so step 2 works immediately.
 
 ### Environment variables
 
 ```env
-# web search
-SERPER_API_KEY=...             # primary
+# Claude (direct API): the audit agent; also selectable in the research UI
+ANTHROPIC_API_KEY=...
+
+# research agent web search
+SERPER_API_KEY=...             # primary (free tier at serper.dev)
 GOOGLE_CUSTOM_SEARCH_KEY=...   # fallback
 GOOGLE_CSE_ID=...
 
-# LLM via Amazon Bedrock (default): any standard AWS credential source works
+# research agent LLM via Amazon Bedrock: any standard AWS credential source works
 AWS_PROFILE=admin
 AWS_REGION=us-east-1
 # AWS_BEARER_TOKEN_BEDROCK=... # alternative: a Bedrock API key instead of a profile
 
-# LLM via vendor APIs (optional)
+# research agent LLM via other vendor APIs (optional)
 DEEPSEEK_API_KEY=...
 OPENAI_API_KEY=...
 ```
 
-The model dropdowns only list models whose credentials are present. `SERPER` and `DEEPSEEK_API` are accepted as alternative names.
-
----
-
-## How a run works
-
-For each entity in `TARGET_ENTITIES`:
-
-| Step | What happens | Where |
-|---|---|---|
-| 1. Query | Fill `SEARCH_QUERY_TEMPLATES` placeholders with the entity's fields | `research_pipeline.generate_search_queries` |
-| 2. Search | Serper, falling back to Google CSE; 3 results per query | `research_pipeline.search` |
-| 3. Scrape | Fetch full pages for profile / site-specific hits (max 5 per entity), skip PDFs and file dumps | `research_pipeline.scrape_content` |
-| 4. Store | Embed snippets and pages with BGE-small, insert into Milvus Lite tagged by entity | `research_pipeline.store_in_vector_db` |
-| 5. Extract | One vector query per field → deduplicated context → one LLM call → JSON with per-field confidence | `research_pipeline.extract_entity_info` |
-| 6. Retry | Fields that came back empty or low-confidence get a second, focused retrieval + LLM pass (no new web searches) | `research_pipeline.vdb_retry_missing_fields` |
-| 7. Score | If ground truth exists for the entity, exact match and token F1 per field | `evaluation.Evaluator` |
-| 8. Save | JSON, CSV, sources, stats, summary | `results_manager.ResultsManager` |
+The research UI's model dropdowns only list models whose credentials are present.
 
 ---
 
 ## Project layout
 
 ```
-app.py                     Flask server: pages + JSON/SSE API (see module docstring for routes)
-pipeline_config.py         Generated config: entities, fields, templates, prompt, ground truth
+app.py                     Flask UI for the research agent (routes listed in its docstring)
 
-core/
-  llm.py                   Model registry (Bedrock + OpenAI-compatible), clients, chat_text / chat_json
-  config_helpers.py        Reload pipeline_config and read the entity schema from it
-  agentic_setup.py         CSV + instructions → pipeline_config.py (LLM drafts, code injects data)
-  research_pipeline.py     Search → scrape → Milvus → RAG extraction → retry
-  evaluation.py            Exact-match and token-F1 scoring (pure Python)
-  results_manager.py       Writes one research_results/<timestamp>/ folder per run
+core/                      shared by both agents
+  llm.py                   model registry (Bedrock, Claude, OpenAI-compatible), clients, chat_text / chat_json
 
-templates/
-  overview.html            Landing page describing the system
-  setup.html               Setup UI
-  research.html            Live dashboard (SSE) with per-field scores
+agents/
+  research/                config-driven RAG research
+    setup_agent.py         CSV + instructions → config/pipeline_config.py (LLM drafts, code injects data)
+    pipeline.py            search → scrape → Milvus → RAG extraction → retry
+    config.py              load config/pipeline_config.py and read the entity schema from it
+    evaluation.py          exact-match and token-F1 scoring against ground truth
+    results.py             writes one results/research/<timestamp>/ folder per run
+  audit/                   C2i website audit coder
+    __main__.py            CLI: select colleges, run, resume, write outputs, cost estimate
+    coder.py               one college = one Claude conversation with web_search + web_fetch
+    validate.py            allowed-value / format checks and evidence QA (quotes, URLs)
+    workbook.py            read colleges + drop-down lists from the workbook, write coded copies
 
-scripts/
-  view_sessions.py         List / show / export saved runs
-  compare_results.py       Re-score a saved full_results.json against GROUND_TRUTH
+config/
+  pipeline_config.py       research agent's generated config (entities, fields, templates, prompt, ground truth)
 
-INFERENCE_DATA/            Sample CSV + instruction text used to build the shipped config
+data/
+  faculty/                 sample CSV + instructions behind the shipped research config
+  c2i_audit/               instructions.md (system prompt) + workbook.xlsx (colleges, codebook, lists)
+
+scripts/                   research-run utilities (view_sessions.py, compare_results.py)
+templates/                 research UI pages
+results/                   run outputs (git-ignored): research/<timestamp>/, audit/<timestamp>/
 ```
 
 Each module's docstring lists its components and what they do.
 
 ---
 
-## pipeline_config.py contract
+## Audit agent
+
+`data/c2i_audit/instructions.md` is the complete rule set. The agent follows the workbook's own *Read Me* plan:
+
+1. **One college per call.** The instructions are the system prompt (cached across colleges). The college's prefilled row (`institution_id`, `institution_name`, `state`, `admissions_url`) is the task.
+2. **Browsing.** Claude uses Anthropic's server-side `web_search` and `web_fetch` tools. Each fetched page is capped at about 6K tokens, with at most 30 fetches and 12 searches per request, to keep context and cost bounded.
+3. **Structured return.** The reply is the Section 10 JSON object. Values outside the drop-down lists, blank fields, malformed thresholds or dates, and `Unclear` with `Complete` are sent back once for repair.
+4. **Evidence QA.** Every quote must appear verbatim on a page the agent actually fetched, and every URL field must be a fetched page. Failures are not rewritten. The row becomes `Needs review` and each problem is appended to `notes` as `[QA] …`. `pages_consulted` is filled from the real fetch log, not from the model.
+5. **Human review.** As the Read Me says: review every `Needs review` / `Could not access` row and a ~20% sample of `Complete` rows. Never give the agent the human coder sheet.
+
+Output per run, in `results/audit/<timestamp>/`:
+
+```
+rows/<institution_id>.json             row, token usage, QA flags, fetched URLs (resume skips these)
+coded.csv                              all rows, columns in workbook order
+C2i_LLM_Coding_Workbook_coded.xlsx     workbook copy with codes filled in
+```
+
+The `.xlsx` copy loses the workbook's drop-downs (openpyxl can't preserve that Excel extension). The original `data/c2i_audit/workbook.xlsx` is never modified. To keep the drop-downs, paste `coded.csv` into the original.
+
+Default model: `claude-haiku-5-5` (cheapest). `--model claude-sonnet-5-5` or `claude-opus-5-5` apply the nuanced rules more reliably at higher cost. The CLI prints a per-college token count and cost estimate. Run a pilot before a full run.
+
+---
+
+## Research agent
+
+### How a run works
+
+For each entity in `TARGET_ENTITIES`:
+
+| Step | What happens | Where |
+|---|---|---|
+| 1. Query | Fill `SEARCH_QUERY_TEMPLATES` placeholders with the entity's fields | `pipeline.generate_search_queries` |
+| 2. Search | Serper, falling back to Google CSE; 3 results per query | `pipeline.search` |
+| 3. Scrape | Fetch full pages for profile / site-specific hits (max 5 per entity), skip PDFs and file dumps | `pipeline.scrape_content` |
+| 4. Store | Embed snippets and pages with BGE-small, insert into Milvus Lite tagged by entity | `pipeline.store_in_vector_db` |
+| 5. Extract | One vector query per field → deduplicated context → one LLM call → JSON with per-field confidence | `pipeline.extract_entity_info` |
+| 6. Retry | Fields that came back empty or low-confidence get a second, focused retrieval + LLM pass (no new web searches) | `pipeline.vdb_retry_missing_fields` |
+| 7. Score | If ground truth exists for the entity, exact match and token F1 per field | `evaluation.Evaluator` |
+| 8. Save | JSON, CSV, sources, stats, summary | `results.ResultsManager` |
+
+### config/pipeline_config.py contract
 
 The generated file must define:
 
@@ -104,12 +155,10 @@ GROUND_TRUTH = {"<primary value>": {"<field key>": "<expected>", ...}, ...}
 
 `EXTRACTION_FIELDS` keys, the JSON keys requested by `get_extraction_prompt`, and `GROUND_TRUTH` keys must all match. The setup agent enforces the data-bearing sections (entities, schema, fields, ground truth) in code after the LLM has drafted the rest, and appends any section the model left out.
 
----
-
-## Output
+### Output
 
 ```
-research_results/<timestamp>/
+results/research/<timestamp>/
   full_results.json     everything, including every source document
   extracted_data.json   entity + extracted fields only
   entity_data.csv       one row per entity
@@ -120,12 +169,14 @@ research_results/<timestamp>/
 
 ---
 
-## Models
+## Models (core/llm.py)
 
 | Model id | Provider | Credentials | Notes |
 |---|---|---|---|
+| `claude-haiku-5-5` | Anthropic | `ANTHROPIC_API_KEY` | Cheapest Claude; audit agent default |
+| `claude-sonnet-5-5`, `claude-opus-5-5` | Anthropic | `ANTHROPIC_API_KEY` | Stronger judgment, higher cost |
 | `us.amazon.nova-micro-v1:0` | Bedrock | AWS | Cheapest; fine for extraction of short pages |
-| `us.amazon.nova-lite-v1:0` | Bedrock | AWS | **Default.** Good cost/quality for extraction |
+| `us.amazon.nova-lite-v1:0` | Bedrock | AWS | **Research default.** Good cost/quality for extraction |
 | `us.amazon.nova-pro-v1:0` | Bedrock | AWS | Stronger Nova tier |
 | `us.anthropic.claude-haiku-4-5-20251001-v1:0` | Bedrock | AWS | Recommended for the Setup page (writes clean configs) |
 | `us.anthropic.claude-sonnet-4-5-20250929-v1:0` | Bedrock | AWS | Highest quality, highest cost |
@@ -133,7 +184,7 @@ research_results/<timestamp>/
 | `deepseek-chat` | DeepSeek | `DEEPSEEK_API_KEY` | Direct API |
 | `gpt-4o-mini`, `gpt-5-nano` | OpenAI | `OPENAI_API_KEY` | Direct API |
 
-Bedrock calls use the Converse API through boto3 and the normal AWS credential chain. If `AWS_BEARER_TOKEN_BEDROCK` is set, Bedrock's OpenAI-compatible endpoint is used instead. Setup and Research can use different models; the setup agent validates the generated prompt function and substitutes a standard one if a weaker model produces something unusable. Add a model by appending to `MODEL_CONFIGS` in `core/llm.py`.
+The audit agent calls the Anthropic SDK directly (it needs server-side tools); the research agent goes through `core/llm.py`. Add a model by appending to `MODEL_CONFIGS`.
 
 ---
 
@@ -141,9 +192,11 @@ Bedrock calls use the Converse API through boto3 and the normal AWS credential c
 
 | Symptom | Fix |
 |---|---|
-| Dropdown shows "No models available" | No AWS credentials (`AWS_PROFILE`) and no vendor key in `.env` |
+| Dropdown shows "No models available" | No credentials in `.env` (`ANTHROPIC_API_KEY`, `AWS_PROFILE`, or a vendor key) |
 | `AccessDeniedException` from Bedrock | Enable the model in the Bedrock console for your region, or pick another model |
-| Empty or truncated generated config | Switch the setup model to Claude Haiku 4.5 |
+| Empty or truncated generated config | Switch the setup model to Claude Haiku 4.5 or a direct Claude model |
 | Milvus errors after changing schema | Delete `milvus_research.db` |
 | No search results | Check `SERPER_API_KEY`, or set the Google CSE pair |
 | Scores not shown on the dashboard | Entity's primary value must be a key in `GROUND_TRUTH` |
+| Audit: `AuthenticationError` | `ANTHROPIC_API_KEY` missing or still the placeholder in `.env` |
+| Audit: many `[QA] … not found verbatim` | Pages may be PDFs or render text differently; review those rows, or try a stronger `--model` |
