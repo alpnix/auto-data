@@ -33,6 +33,7 @@ python app.py                 # http://localhost:8080
 
 1. **`/setup`**: drop your CSV and instruction text, pick a model, click *Generate*. Review the generated config, then *Apply & Save* (writes `config/pipeline_config.py`).
 2. **`/research`**: pick a model and *Start*. Progress streams live; results land in `results/research/<timestamp>/`.
+3. **`/vectordb`**: browse what the pipeline stored (documents per dataset / entity) and try semantic searches against it.
 
 The repo ships with a working `config/pipeline_config.py` for the sample faculty dataset in `data/faculty/`, so step 2 works immediately.
 
@@ -73,6 +74,7 @@ agents/
   research/                config-driven RAG research
     setup_agent.py         CSV + instructions → config/pipeline_config.py (LLM drafts, code injects data)
     pipeline.py            search → scrape → Milvus → RAG extraction → retry
+    vectordb.py            local Milvus: starts the milvus-lite server, BGE embeddings, store / search / browse
     config.py              load config/pipeline_config.py and read the entity schema from it
     evaluation.py          exact-match and token-F1 scoring against ground truth
     results.py             writes one results/research/<timestamp>/ folder per run
@@ -87,6 +89,7 @@ config/
 
 data/
   faculty/                 sample CSV + instructions behind the shipped research config
+  vectordb/                Milvus data (git-ignored), created on first start
   c2i_audit/               instructions.md (system prompt) + workbook.xlsx (colleges, codebook, lists)
 
 scripts/                   research-run utilities (view_sessions.py, compare_results.py)
@@ -133,11 +136,21 @@ For each entity in `TARGET_ENTITIES`:
 | 1. Query | Fill `SEARCH_QUERY_TEMPLATES` placeholders with the entity's fields | `pipeline.generate_search_queries` |
 | 2. Search | Serper, falling back to Google CSE; 3 results per query | `pipeline.search` |
 | 3. Scrape | Fetch full pages for profile / site-specific hits (max 5 per entity), skip PDFs and file dumps | `pipeline.scrape_content` |
-| 4. Store | Embed snippets and pages with BGE-small, insert into Milvus Lite tagged by entity | `pipeline.store_in_vector_db` |
+| 4. Store | Embed snippets and pages with BGE-small and replace the entity's previous documents in the local Milvus (tagged by dataset + entity) | `pipeline.store_in_vector_db` → `vectordb.VectorStore` |
 | 5. Extract | One vector query per field → deduplicated context → one LLM call → JSON with per-field confidence | `pipeline.extract_entity_info` |
 | 6. Retry | Fields that came back empty or low-confidence get a second, focused retrieval + LLM pass (no new web searches) | `pipeline.vdb_retry_missing_fields` |
 | 7. Score | If ground truth exists for the entity, exact match and token F1 per field | `evaluation.Evaluator` |
 | 8. Save | JSON, CSV, sources, stats, summary | `results.ResultsManager` |
+
+### Vector store
+
+A local [Milvus](https://milvus.io) server (milvus-lite) holds every snippet and page the pipeline collects, in the `research_data` collection: one row per document with `dataset`, `entity_id`, `text`, `url`, `query_type` and a 384-d BGE-small embedding, exact (FLAT) cosine search.
+
+- `python app.py` starts it on `127.0.0.1:19530` with data in `data/vectordb/`, and stops it on exit. If a Milvus server is already listening there, the app uses it instead. To run it yourself: `python -m milvus_lite server --data-dir data/vectordb --host 127.0.0.1`.
+- It runs as a separate process on purpose: milvus-lite (faiss) and PyTorch each bundle an OpenMP runtime, and loading both in one process segfaults on macOS (`OMP: Error #179`).
+- Re-running an entity replaces its documents; a run that finds nothing keeps the old ones.
+- **Browse it** at `/vectordb` (entities, stored documents, semantic search, delete an entity), or in **Attu**, the Milvus GUI: `docker run -d --name attu -p 8000:3000 zilliz/attu:v3.0.1`, open http://localhost:8000, create a local admin, then *Add Connection* → `host.docker.internal:19530`, auth *None*. Attu's cluster *Overview* page shows a metrics error with milvus-lite; *Explorer* (schema, data, search) works.
+- Point `MILVUS_URI` at any other Milvus (e.g. Docker standalone) to use that instead; `MILVUS_DATA_DIR` changes where the local server keeps its data.
 
 ### config/pipeline_config.py contract
 
@@ -195,7 +208,8 @@ The audit agent calls the Anthropic SDK directly (it needs server-side tools); t
 | Dropdown shows "No models available" | No credentials in `.env` (`ANTHROPIC_API_KEY`, `AWS_PROFILE`, or a vendor key) |
 | `AccessDeniedException` from Bedrock | Enable the model in the Bedrock console for your region, or pick another model |
 | Empty or truncated generated config | Switch the setup model to Claude Haiku 4.5 or a direct Claude model |
-| Milvus errors after changing schema | Delete `milvus_research.db` |
+| Milvus errors after changing schema | Stop the app and delete `data/vectordb/` (or drop `research_data` in Attu) |
+| `milvus-lite server exited` on start | See `data/vectordb-server.log`; another process may hold `data/vectordb/LOCK` or port 19530 |
 | No search results | Check `SERPER_API_KEY`, or set the Google CSE pair |
 | Scores not shown on the dashboard | Entity's primary value must be a key in `GROUND_TRUTH` |
 | Audit: `AuthenticationError` | `ANTHROPIC_API_KEY` missing or still the placeholder in `.env` |
