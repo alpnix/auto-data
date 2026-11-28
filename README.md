@@ -11,6 +11,8 @@ auto-data hands that work to LLM agents. You bring the list (colleges, faculty, 
 | **Research** (`agents/research/`) | Any CSV + plain-English instructions → generated config → web search → vector store → RAG extraction → scored output. Built around entities like faculty members, departments and institutions. | `python app.py` (web UI) | a search key + any LLM |
 | **College audit** (`agents/audit/`) | Codes a website audit of colleges against a codebook: one college per conversation, Claude browses the official admissions and financial-aid sites and fills a 36-column workbook row (racial language, targeted outreach, fly-in programs, affordability promises, no-loan and need-blind policies), with every quote checked against the pages it read | `python -m agents.audit` (CLI) | `ANTHROPIC_API_KEY` only |
 
+**Try it online:** [auto-data-c2i.vercel.app](https://auto-data-c2i.vercel.app) is a hosted demo of the research agent. Bring your own keys (*keys* in the nav: one LLM key plus a Serper key); they stay in your browser and are sent only with your own requests. The demo runs up to 3 entities per run, keeps documents in memory instead of the vector store, and returns results as a download. For everything else, run it yourself (below).
+
 ---
 
 ## Quick start
@@ -62,7 +64,16 @@ DEEPSEEK_API_KEY=...
 OPENAI_API_KEY=...
 ```
 
-The research UI's model dropdowns only list models whose credentials are present.
+The research UI's model dropdowns only list models whose credentials are present. Keys entered under *keys* in the web UI are stored in your browser and override `.env` for your requests.
+
+### Hosted demo (Vercel)
+
+`scripts/deploy_vercel.sh` deploys the research UI as a bring-your-own-key demo (`VERCEL_PROJECT=<name>` to deploy your own copy; needs the Vercel CLI, logged in). It deploys a clean copy of the app with `deploy/requirements-vercel.txt` (no torch or Milvus) and `deploy/vercel.json`, never `.env`, and sets no server-side keys. On Vercel (`VERCEL=1`; force it locally with `AUTO_DATA_HOSTED=1`) the app runs in hosted mode:
+
+- only keys sent by the visitor's browser are used, never server environment variables or AWS roles; Bedrock needs a Bedrock API key;
+- the config generated on `/setup` is kept in the visitor's browser and parsed as data (`parse_config_source`), never executed;
+- runs are capped at 3 entities and about 240 s (Vercel Hobby functions stop at 300 s);
+- documents are ranked by BM25 keyword match in memory (`agents/research/memory_store.py`) instead of embeddings in Milvus, `/vectordb` is disabled, and results come back as JSON/CSV downloads instead of files under `results/`.
 
 ---
 
@@ -79,7 +90,8 @@ agents/
     setup_agent.py         CSV + instructions → config/pipeline_config.py (LLM drafts, code injects data)
     pipeline.py            search → scrape → Milvus → RAG extraction → retry
     vectordb.py            local Milvus: starts the milvus-lite server, BGE embeddings, store / search / browse
-    config.py              load config/pipeline_config.py and read the entity schema from it
+    memory_store.py        per-run BM25 keyword store: the fallback when Milvus is unavailable (and when hosted)
+    config.py              load config/pipeline_config.py (or parse a submitted one as data) and read the entity schema
     evaluation.py          exact-match and token-F1 scoring against ground truth
     results.py             writes one results/research/<timestamp>/ folder per run
   audit/                   college website audit coder
@@ -96,8 +108,10 @@ data/
   vectordb/                Milvus data (git-ignored), created on first start
   college_audit/           C2i codebook: instructions.md (system prompt) + workbook.xlsx (78 colleges, codebook, lists)
 
-scripts/                   research-run utilities (view_sessions.py, compare_results.py)
+scripts/                   research-run utilities (view_sessions.py, compare_results.py), deploy_vercel.sh
+deploy/                    hosted demo: requirements-vercel.txt (slim deps) + vercel.json
 templates/                 research UI pages
+static/                    shared CSS + auto-data.js (keys dialog, streamed runs, browser-side config)
 results/                   run outputs (git-ignored): research/<timestamp>/, audit/<timestamp>/
 ```
 
@@ -155,6 +169,7 @@ A local [Milvus](https://milvus.io) server (milvus-lite) holds every snippet and
 - Re-running an entity replaces its documents; a run that finds nothing keeps the old ones.
 - **Browse it** at `/vectordb` (entities, stored documents, semantic search, delete an entity), or in **Attu**, the Milvus GUI: `docker run -d --name attu -p 8000:3000 zilliz/attu:v3.0.1`, open http://localhost:8000, create a local admin, then *Add Connection* → `host.docker.internal:19530`, auth *None*. Attu's cluster *Overview* page shows a metrics error with milvus-lite; *Explorer* (schema, data, search) works.
 - Point `MILVUS_URI` at any other Milvus (e.g. Docker standalone) to use that instead; `MILVUS_DATA_DIR` changes where the local server keeps its data.
+- If Milvus or the embedding model can't be loaded, a run falls back to the in-memory keyword store and says so in the UI.
 
 ### config/pipeline_config.py contract
 

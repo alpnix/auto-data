@@ -19,3 +19,6 @@ data/vectordb-server.log
 .DS_Store
 .gstack/
 *.swp
+
+# Vercel project link (scripts/deploy_vercel.sh)
+.vercel/
