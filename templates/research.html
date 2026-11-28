@@ -282,6 +282,7 @@
         let configText = null;   // hosted: the config generated on /setup, kept in this browser
         let isRunning = false;
 
+        const esc = AutoData.esc;
         const fmtUsd = (v) => v == null ? 'n/a' : (v < 0.01 ? '$' + v.toFixed(4) : '$' + v.toFixed(3));
         const fmtPct = (v) => v == null ? '–' : Math.round(v * 100) + '%';
         const fmtNum = (v) => (v || 0).toLocaleString();
@@ -326,7 +327,7 @@
 
                 if (config.error) {
                     document.getElementById('entity-grid').innerHTML =
-                        `<div class="empty-state">Error loading config: ${config.error}<br><a href="/setup">Go to Setup</a></div>`;
+                        `<div class="empty-state">Error loading config: ${esc(config.error)}<br><a href="/setup">Go to Setup</a></div>`;
                     return;
                 }
 
@@ -365,7 +366,7 @@
 
             } catch (error) {
                 document.getElementById('entity-grid').innerHTML =
-                    `<div class="empty-state">Failed to load config: ${error.message}<br><a href="/setup">Go to Setup</a></div>`;
+                    `<div class="empty-state">Failed to load config: ${esc(error.message)}<br><a href="/setup">Go to Setup</a></div>`;
             }
         }
 
@@ -386,8 +387,8 @@
                 <div class="entity-card" id="card-${index}">
                     <div class="entity-header">
                         <div>
-                            <div class="entity-name">${name}</div>
-                            <div class="entity-meta">${meta}</div>
+                            <div class="entity-name">${esc(name)}</div>
+                            <div class="entity-meta">${esc(meta)}</div>
                         </div>
                         <div class="process-badge" id="badge-${index}">Pending</div>
                     </div>
@@ -416,7 +417,7 @@
             const time = new Date().toLocaleTimeString('en-US', { hour12: false });
             const entry = document.createElement('div');
             entry.className = `log-entry ${type}`;
-            entry.innerHTML = `<span class="log-time">${time}</span>${message}`;
+            entry.innerHTML = `<span class="log-time">${time}</span>${esc(message)}`;
             log.appendChild(entry);
             log.scrollTop = log.scrollHeight;
         }
@@ -497,7 +498,7 @@
                     if (fieldEval) {
                         // The evaluator marks fields with 🟢/🟡/🔴; draw them as theme-colored dots.
                         const kind = { '🟢': 'exact', '🟡': 'close', '🔴': 'miss' }[fieldEval.symbol];
-                        symbol = kind ? `<span class="mark ${kind}" title="${kind}"></span>` : (fieldEval.symbol || '');
+                        symbol = kind ? `<span class="mark ${kind}" title="${kind}"></span>` : esc(fieldEval.symbol || '');
                         f1Score = fieldEval.f1_score;
                     }
                 }
@@ -515,15 +516,15 @@
                 html += `
                     <div class="result-field">
                         <div class="result-label">
-                            ${label} ${symbol}
+                            ${esc(label)} ${symbol}
                             ${f1Score !== null && f1Score !== undefined ? `<span class="f1-score">F1: ${f1Score.toFixed(2)}</span>` : ''}
                         </div>
                         <div class="result-value ${isUnknown ? 'unknown' : ''}">
-                            ${isUrl && !isUnknown
-                                ? `<a href="${extracted}" target="_blank">${extracted}</a>`
-                                : (extracted || 'Unknown')}
+                            ${isUrl && !isUnknown && AutoData.safeUrl(extracted)
+                                ? `<a href="${esc(AutoData.safeUrl(extracted))}" target="_blank" rel="noopener noreferrer">${esc(extracted)}</a>`
+                                : esc(extracted || 'Unknown')}
                         </div>
-                        ${expected && expected !== 'Not available' ? `<div class="expected-value">Expected: ${expected}</div>` : ''}
+                        ${expected && expected !== 'Not available' ? `<div class="expected-value">Expected: ${esc(expected)}</div>` : ''}
                     </div>
                 `;
             });
@@ -613,8 +614,8 @@
                 const st = d.stats || {};
                 const rows = Object.entries(d.per_field || {}).map(([key, c]) => {
                     const label = (config.fields.find(f => f.key === key) || {}).label || key;
-                    return `<tr><td>${label}</td><td><span class="acc-bar" style="width:${Math.round(c.accuracy * 80)}px"></span>${fmtPct(c.accuracy)}</td>
-                        <td>${c.exact}/${c.scored}</td><td>${c.semantic}</td><td>${c.avg_f1.toFixed(2)}</td></tr>`;
+                    return `<tr><td>${esc(label)}</td><td><span class="acc-bar" style="width:${Math.round(c.accuracy * 80)}px"></span>${fmtPct(c.accuracy)}</td>
+                        <td>${+c.exact}/${+c.scored}</td><td>${+c.semantic}</td><td>${(+c.avg_f1).toFixed(2)}</td></tr>`;
                 }).join('');
                 document.getElementById('field-table').innerHTML =
                     `<tr><th>Field</th><th>Accuracy</th><th>Exact</th><th>Close (F1≥threshold)</th><th>Avg F1</th></tr>${rows}`;

@@ -114,6 +114,17 @@
         if (buffer.trim()) dispatch(buffer);
     }
 
+    // Everything shown on the research page can come from scraped pages or LLM output, and this
+    // origin holds the visitor's keys: escape every value put into innerHTML.
+    function esc(value) {
+        return String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+    // Only plain http(s) URLs become links (never javascript:, data:, ...).
+    function safeUrl(value) {
+        const v = String(value ?? '').trim();
+        return /^https?:\/\/[^\s"'<>]+$/i.test(v) ? v : null;
+    }
+
     function download(filename, text, type) {
         const url = URL.createObjectURL(new Blob([text], { type: type || 'application/json' }));
         const a = Object.assign(document.createElement('a'), { href: url, download: filename });
@@ -221,7 +232,7 @@
     }
 
     const AutoData = { hosted: !!flags.hosted, maxEntities: flags.maxEntities || null,
-                       keys, config, headers, api, stream, download, openKeys: () => {} };
+                       keys, config, headers, api, stream, download, esc, safeUrl, openKeys: () => {} };
     window.AutoData = AutoData;
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount);
     else mount();
