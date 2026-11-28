@@ -8,6 +8,8 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&family=Source+Sans+3:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/auto-data.css') }}">
+    <script>window.AUTO_DATA = {{ {"hosted": hosted, "maxEntities": hosted_max_entities} | tojson }};</script>
+    <script src="{{ url_for('static', filename='js/auto-data.js') }}"></script>
     <style>
         .setup-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
         @media (max-width: 800px) { .setup-grid { grid-template-columns: 1fr; } }
@@ -123,7 +125,7 @@
         <header class="page-head">
             <div class="kicker">Research agent · step 1 of 3</div>
             <h1>Pipeline setup</h1>
-            <p class="subtitle">Give the setup agent your research instructions and a dataset CSV. It writes the search plan, extraction fields and prompts into <code>config/pipeline_config.py</code> for you to review before saving.</p>
+            <p class="subtitle">Give the setup agent your research instructions and a dataset CSV. It writes the search plan, extraction fields and prompts into {% if hosted %}a pipeline config that is kept in your browser{% else %}<code>config/pipeline_config.py</code>{% endif %} for you to review before saving.</p>
         </header>
 
         <div class="setup-grid">
@@ -217,7 +219,8 @@ Example:
             <!-- Success Banner -->
             <div class="success-banner" id="success-banner">
                 <h3>Configuration applied</h3>
-                <p><code>config/pipeline_config.py</code> has been updated with your new dataset configuration.</p>
+                {% if hosted %}<p>Saved in this browser. The research dashboard will run it with your keys.</p>
+                {% else %}<p><code>config/pipeline_config.py</code> has been updated with your new dataset configuration.</p>{% endif %}
                 <p><a href="/research">Go to the research dashboard →</a></p>
             </div>
         </div>
@@ -232,7 +235,7 @@ Example:
         // Load available models into the dropdown
         async function loadModels() {
             try {
-                const res = await fetch('/api/models');
+                const res = await AutoData.api('/api/models');
                 const data = await res.json();
                 const select = document.getElementById('setup-model-select');
                 select.innerHTML = '';
@@ -245,7 +248,7 @@ Example:
                         select.appendChild(opt);
                     });
                 } else {
-                    select.innerHTML = '<option value="">No models available</option>';
+                    select.innerHTML = '<option value="">No models: add a key</option>';
                 }
             } catch (e) {
                 document.getElementById('setup-model-select').innerHTML = '<option value="">Error loading</option>';
@@ -253,6 +256,7 @@ Example:
         }
 
         loadModels();
+        document.addEventListener('autodata:keys', loadModels);
 
         // File drop handling
         function setupDropZone(dropId, inputId, infoId, nameId, sizeId, onLoad) {
@@ -426,18 +430,15 @@ Example:
                 const modelLabel = document.getElementById('setup-model-select').selectedOptions[0]?.text || selectedModel;
                 addLog(`[INFO] Using model: ${modelLabel}`);
 
-                const response = await fetch('/api/setup/generate', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        instructions: instructionsContent,
-                        dataset: datasetContent,
-                        extra: document.getElementById('extra-instructions').value,
-                        start_row: startRow,
-                        end_row: endRow,
-                        model: selectedModel
-                    })
+                const response = await AutoData.api('/api/setup/generate', {
+                    instructions: instructionsContent,
+                    dataset: datasetContent,
+                    extra: document.getElementById('extra-instructions').value,
+                    start_row: startRow,
+                    end_row: endRow,
+                    model: selectedModel
                 });
+                if (!response.ok) throw new Error(`Server error (${response.status})`);
 
                 const result = await response.json();
 
@@ -480,6 +481,21 @@ Example:
 
             btn.disabled = true;
             btn.textContent = 'Applying...';
+
+            if (AutoData.hosted) {
+                // The hosted server is read-only and shared: keep the config in this browser.
+                if (AutoData.config.set(generatedConfig)) {
+                    addLog('[OK] Configuration saved in this browser');
+                    document.getElementById('success-banner').classList.add('show');
+                    status.textContent = 'Configuration saved!';
+                } else {
+                    addLog('[ERROR] This browser blocked local storage, so the config could not be saved');
+                    status.textContent = 'Failed to save configuration';
+                }
+                btn.disabled = false;
+                btn.textContent = 'Apply & Save';
+                return;
+            }
 
             addLog('[INFO] Writing configuration to config/pipeline_config.py...');
 

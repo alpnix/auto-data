@@ -8,6 +8,8 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&family=Source+Sans+3:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/auto-data.css') }}">
+    <script>window.AUTO_DATA = {{ {"hosted": hosted, "maxEntities": hosted_max_entities} | tojson }};</script>
+    <script src="{{ url_for('static', filename='js/auto-data.js') }}"></script>
     <style>
         .controls {
             display: flex;
@@ -159,6 +161,15 @@
         .saved-info { display: none; margin-top: 24px; }
         .saved-info.show { display: block; }
         .saved-path { font-family: var(--mono); font-size: 12.5px; color: var(--text); padding: 12px 14px; word-break: break-all; }
+        .saved-path:empty { display: none; }
+        .saved-actions { display: flex; gap: 10px; flex-wrap: wrap; padding: 12px 14px; }
+        .saved-actions:empty { display: none; }
+
+        .notices { display: flex; flex-direction: column; gap: 6px; margin-bottom: 18px; }
+        .notices:empty { display: none; }
+        .notice { font-size: 14px; color: var(--text-2); background: var(--accent-tint); border-left: 3px solid var(--accent); border-radius: 0 6px 6px 0; padding: 8px 12px; }
+        .notice.error { background: rgba(184, 50, 42, 0.07); border-left-color: var(--bad); }
+        .config-info a { color: var(--accent-ink); border-bottom: 1px solid rgba(15, 118, 110, 0.35); }
 
         .empty-state, .loading { grid-column: 1 / -1; text-align: center; color: var(--muted); padding: 48px 20px; font-size: 15px; }
 
@@ -206,6 +217,8 @@
                 <span class="model-badge" id="model-badge" style="display:none"></span>
             </div>
         </div>
+
+        <div class="notices" id="notices"></div>
 
         <div class="entity-grid" id="entity-grid">
             <div class="loading">
@@ -257,34 +270,37 @@
 
         <div class="saved-info" id="saved-info">
             <div class="pane">
-                <div class="pane-head"><span class="dot" style="background:var(--ok)"></span>results saved</div>
+                <div class="pane-head"><span class="dot" style="background:var(--ok)"></span>results</div>
                 <div class="saved-path" id="saved-path"></div>
+                <div class="saved-actions" id="saved-actions"></div>
             </div>
         </div>
     </div>
 
     <script>
-        let config = null;
-        let eventSource = null;
+        let config = null;       // dashboard view of the config (from /api/config)
+        let configText = null;   // hosted: the config generated on /setup, kept in this browser
         let isRunning = false;
 
         const fmtUsd = (v) => v == null ? 'n/a' : (v < 0.01 ? '$' + v.toFixed(4) : '$' + v.toFixed(3));
         const fmtPct = (v) => v == null ? '–' : Math.round(v * 100) + '%';
         const fmtNum = (v) => (v || 0).toLocaleString();
         function runEntities() {
-            const n = parseInt(document.getElementById('limit-input').value, 10);
-            return n > 0 ? config.entities.slice(0, n) : config.entities;
+            let n = parseInt(document.getElementById('limit-input').value, 10);
+            if (AutoData.hosted) n = Math.min(n > 0 ? n : Infinity, AutoData.maxEntities);
+            return n > 0 && n !== Infinity ? config.entities.slice(0, n) : config.entities;
         }
 
         // Load models and configuration on page load
         async function loadModels() {
             try {
-                const res = await fetch('/api/models');
+                const res = await AutoData.api('/api/models');
                 const data = await res.json();
                 const select = document.getElementById('model-select');
                 select.innerHTML = '';
                 if (!data.models || data.models.length === 0) {
-                    select.innerHTML = '<option value="">No models available</option>';
+                    select.innerHTML = '<option value="">No models: add a key</option>';
+                    select.disabled = true;
                     return;
                 }
                 data.models.forEach(m => {
@@ -302,7 +318,10 @@
 
         async function loadConfig() {
             try {
-                const response = await fetch('/api/config');
+                configText = AutoData.hosted ? AutoData.config.get() : null;
+                const response = configText
+                    ? await AutoData.api('/api/config', { config: configText })
+                    : await AutoData.api('/api/config');
                 config = await response.json();
 
                 if (config.error) {
@@ -322,10 +341,20 @@
                 const fieldCount = config.fields?.length || 0;
                 document.getElementById('config-info').textContent =
                     `${entityCount} entities, ${fieldCount} fields`;
+                if (AutoData.hosted) {
+                    const info = document.getElementById('config-info');
+                    if (configText) {
+                        info.insertAdjacentHTML('beforeend', ' · your config · <a href="#" id="use-sample">use the sample</a>');
+                        document.getElementById('use-sample').onclick = (e) => { e.preventDefault(); AutoData.config.clear(); loadConfig(); };
+                    } else {
+                        info.insertAdjacentHTML('beforeend', ' · sample dataset · <a href="/setup">set up your own</a>');
+                    }
+                }
 
                 // Setup entity cards
                 if (config.entities && config.entities.length > 0) {
-                    document.getElementById('limit-input').max = config.entities.length;
+                    document.getElementById('limit-input').max = AutoData.hosted
+                        ? Math.min(config.entities.length, AutoData.maxEntities) : config.entities.length;
                     setupEntityCards(runEntities());
                     document.getElementById('start-btn').disabled = false;
                     document.getElementById('status-text').textContent = 'Ready';
@@ -503,82 +532,71 @@
             resultsDiv.classList.add('show');
         }
 
-        function startProcess() {
-            if (isRunning || !config) return;
+        function addNotice(message, kind = '') {
+            const el = document.createElement('div');
+            el.className = `notice ${kind}`;
+            el.textContent = message;
+            document.getElementById('notices').appendChild(el);
+        }
 
-            const modelSelect = document.getElementById('model-select');
-            const selectedModel = modelSelect.value;
-            modelSelect.disabled = true;
+        function setRunning(running) {
+            isRunning = running;
+            document.getElementById('start-btn').disabled = running;
+            document.getElementById('model-select').disabled = running || !document.getElementById('model-select').value;
+            document.getElementById('limit-input').disabled = running;
+            document.getElementById('status-indicator').classList.toggle('running', running);
+        }
 
-            // Show active model badge
-            const badge = document.getElementById('model-badge');
-            badge.textContent = modelSelect.options[modelSelect.selectedIndex]?.text || selectedModel;
-            badge.style.display = 'inline';
+        function showDownloads(payload) {
+            const name = (config.dataset_name || 'research').replace(/[^\w-]+/g, '_');
+            const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+            const actions = document.getElementById('saved-actions');
+            actions.innerHTML = '';
+            const button = (label, onClick) => {
+                const b = Object.assign(document.createElement('button'), { className: 'secondary', textContent: label });
+                b.onclick = onClick;
+                actions.appendChild(b);
+            };
+            button('Download JSON', () => AutoData.download(`${name}_${stamp}.json`, JSON.stringify(payload, null, 2)));
+            button('Download CSV', () => {
+                const fields = (config.fields || []).map(f => f.key);
+                const entityKeys = (config.entity_schema || {}).fields || Object.keys(payload.results[0]?.entity || {});
+                const cell = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+                const rows = [[...entityKeys, ...fields, 'documents'].map(cell).join(',')];
+                payload.results.forEach(r => rows.push([
+                    ...entityKeys.map(k => r.entity[k]),
+                    ...fields.map(k => r.extracted_info[k]),
+                    r.documents_collected,
+                ].map(cell).join(',')));
+                AutoData.download(`${name}_${stamp}.csv`, rows.join('\n'), 'text/csv');
+            });
+            document.getElementById('saved-info').classList.add('show');
+        }
 
-            isRunning = true;
-            document.getElementById('start-btn').disabled = true;
-            document.getElementById('status-indicator').classList.add('running');
-            document.getElementById('status-text').textContent = 'Running';
-            document.getElementById('stats-bar').classList.add('show');
-
-            // Reset cards (only the entities this run will process)
-            const entities = runEntities();
-            setupEntityCards(entities);
-            document.getElementById('metrics-panel').classList.remove('show');
-            document.getElementById('saved-info').classList.remove('show');
-            document.getElementById('limit-input').disabled = true;
-
-            // Start SSE connection with selected model and entity limit
-            const params = new URLSearchParams({ limit: entities.length });
-            if (selectedModel) params.set('model', selectedModel);
-            const url = `/api/research/process?${params}`;
-            eventSource = new EventSource(url);
-
-            eventSource.addEventListener('start', (e) => {
-                const data = JSON.parse(e.data);
+        const handlers = {
+            notice(data) { addNotice(data.message); },
+            start(data) {
                 const log = document.getElementById(`log-${data.index}`);
                 if (log) log.innerHTML = '';
                 addLog(data.index, `Starting research...`, 'info');
                 updateBadge(data.index, 'Processing');
-            });
-
-            eventSource.addEventListener('search', (e) => {
-                const data = JSON.parse(e.data);
+            },
+            search(data) {
                 addLog(data.index, `Searching: ${data.description}`, 'info');
                 updateProgress(data.index, data.progress);
-            });
-
-            eventSource.addEventListener('result', (e) => {
-                const data = JSON.parse(e.data);
-                addLog(data.index, `Found ${data.count} results`, 'success');
-            });
-
-            eventSource.addEventListener('scraping', (e) => {
-                const data = JSON.parse(e.data);
-                addLog(data.index, `Scraping: ${data.url}...`, 'info');
-            });
-
-            eventSource.addEventListener('storing', (e) => {
-                const data = JSON.parse(e.data);
-                addLog(data.index, `Storing ${data.count} documents`, 'success');
-            });
-
-            eventSource.addEventListener('extracting', (e) => {
-                const data = JSON.parse(e.data);
-                addLog(data.index, 'Extracting information...', 'info');
-            });
-
-            eventSource.addEventListener('complete', (e) => {
-                const data = JSON.parse(e.data);
+            },
+            result(data) { addLog(data.index, `Found ${data.count} results`, 'success'); },
+            scraping(data) { addLog(data.index, `Scraping: ${data.url}...`, 'info'); },
+            storing(data) { addLog(data.index, `Storing ${data.count} documents`, 'success'); },
+            extracting(data) { addLog(data.index, 'Extracting information...', 'info'); },
+            complete(data) {
                 const m = data.metrics || {};
                 addLog(data.index, `Complete! ${data.documents} docs · ${m.seconds ?? '?'}s · ${fmtUsd(m.cost_usd)} · ${fmtNum((m.input_tokens || 0) + (m.output_tokens || 0))} tokens`, 'success');
                 updateBadge(data.index, 'Complete');
                 updateProgress(data.index, 100);
                 displayResults(data.index, data.extracted_info, data.evaluation);
-            });
-
-            eventSource.addEventListener('stats', (e) => {
-                const data = JSON.parse(e.data);
+            },
+            stats(data) {
                 document.getElementById('total-docs').textContent = data.total_documents;
                 document.getElementById('total-sources').textContent = data.unique_sources;
                 document.getElementById('completion-pct').textContent = data.completion + '%';
@@ -590,10 +608,9 @@
                 document.getElementById('token-sub').textContent = `${fmtNum(data.input_tokens)} in · ${fmtNum(data.output_tokens)} out · ${data.llm_calls} calls`;
                 document.getElementById('elapsed').textContent = Math.round(data.elapsed_seconds) + 's';
                 document.getElementById('elapsed-sub').textContent = `${data.searches} searches`;
-            });
-
-            eventSource.addEventListener('done', (e) => {
-                const d = JSON.parse(e.data), st = d.stats || {};
+            },
+            done(d) {
+                const st = d.stats || {};
                 const rows = Object.entries(d.per_field || {}).map(([key, c]) => {
                     const label = (config.fields.find(f => f.key === key) || {}).label || key;
                     return `<tr><td>${label}</td><td><span class="acc-bar" style="width:${Math.round(c.accuracy * 80)}px"></span>${fmtPct(c.accuracy)}</td>
@@ -601,49 +618,74 @@
                 }).join('');
                 document.getElementById('field-table').innerHTML =
                     `<tr><th>Field</th><th>Accuracy</th><th>Exact</th><th>Close (F1≥threshold)</th><th>Avg F1</th></tr>${rows}`;
+                const store = st.document_store === 'memory'
+                    ? 'documents were ranked by keyword match in memory'
+                    : 'embeddings and the vector store run locally';
                 document.getElementById('metrics-note').textContent =
                     `${st.total_entities} entities · ${fmtPct(st.overall_accuracy)} accurate (${fmtPct(st.exact_accuracy)} exact) over ${st.fields_scored} scored fields · ` +
                     `${fmtUsd(st.cost_per_entity_usd)} and ${st.seconds_per_entity}s per entity · model ${st.model}. ` +
-                    `Costs are list-price estimates; embeddings, scraping and the vector store run locally for free.`;
+                    `Costs are list-price estimates for the LLM and search APIs; scraping is free and ${store}.`;
                 document.getElementById('metrics-panel').classList.add('show');
-                document.getElementById('status-indicator').classList.remove('running');
                 document.getElementById('status-indicator').classList.add('complete');
                 document.getElementById('status-text').textContent = 'Complete';
-            });
-
-            eventSource.addEventListener('saved', (e) => {
-                const data = JSON.parse(e.data);
-                document.getElementById('saved-path').textContent = data.session_folder;
+            },
+            results(data) { showDownloads(data); },
+            saved(data) {
+                document.getElementById('saved-path').textContent = `Saved to ${data.session_folder}`;
                 document.getElementById('saved-info').classList.add('show');
-                eventSource.close();
-                isRunning = false;
-                document.getElementById('start-btn').disabled = false;
-                document.getElementById('model-select').disabled = false;
-                document.getElementById('limit-input').disabled = false;
-            });
+            },
+            error(data) {
+                const message = (data && data.error) || 'Unknown error';
+                document.getElementById('status-text').textContent = 'Error';
+                addNotice(message, 'error');
+            },
+        };
 
-            eventSource.addEventListener('error', (e) => {
-                try {
-                    const data = JSON.parse(e.data);
-                    document.getElementById('status-text').textContent = 'Error: ' + data.error;
-                } catch {
-                    document.getElementById('status-text').textContent = 'Connection error';
+        async function startProcess() {
+            if (isRunning || !config) return;
+
+            const modelSelect = document.getElementById('model-select');
+            const selectedModel = modelSelect.value;
+            if (!selectedModel) {
+                addNotice('Add an API key for a model first (keys, top right).', 'error');
+                AutoData.openKeys();
+                return;
+            }
+
+            // Show active model badge
+            const badge = document.getElementById('model-badge');
+            badge.textContent = modelSelect.options[modelSelect.selectedIndex]?.text || selectedModel;
+            badge.style.display = 'inline';
+
+            setRunning(true);
+            document.getElementById('status-indicator').classList.remove('complete');
+            document.getElementById('status-text').textContent = 'Running';
+            document.getElementById('stats-bar').classList.add('show');
+            document.getElementById('notices').innerHTML = '';
+
+            // Reset cards (only the entities this run will process)
+            const entities = runEntities();
+            setupEntityCards(entities);
+            document.getElementById('metrics-panel').classList.remove('show');
+            document.getElementById('saved-info').classList.remove('show');
+            document.getElementById('saved-path').textContent = '';
+            document.getElementById('saved-actions').innerHTML = '';
+
+            const body = { model: selectedModel, limit: entities.length };
+            if (configText) body.config = configText;
+            try {
+                await AutoData.stream('/api/research/process', body, (type, data) => {
+                    if (handlers[type]) handlers[type](data);
+                });
+                if (document.getElementById('status-text').textContent === 'Running') {
+                    document.getElementById('status-text').textContent = 'Stopped';
                 }
-                eventSource.close();
-                isRunning = false;
-                document.getElementById('start-btn').disabled = false;
-                document.getElementById('model-select').disabled = false;
-                document.getElementById('limit-input').disabled = false;
-            });
-
-            eventSource.onerror = () => {
-                document.getElementById('status-indicator').classList.remove('running');
-                document.getElementById('status-text').textContent = 'Disconnected';
-                isRunning = false;
-                document.getElementById('start-btn').disabled = false;
-                document.getElementById('model-select').disabled = false;
-                document.getElementById('limit-input').disabled = false;
-            };
+            } catch (err) {
+                document.getElementById('status-text').textContent = 'Error';
+                addNotice(err.message || 'Connection error', 'error');
+            } finally {
+                setRunning(false);
+            }
         }
 
         document.getElementById('limit-input').addEventListener('input', () => {
@@ -653,6 +695,7 @@
         // Initialize
         loadModels();
         loadConfig();
+        document.addEventListener('autodata:keys', loadModels);
     </script>
 </body>
 </html>

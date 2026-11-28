@@ -8,7 +8,12 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&family=Source+Sans+3:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/auto-data.css') }}">
+    <script>window.AUTO_DATA = {{ {"hosted": hosted, "maxEntities": hosted_max_entities} | tojson }};</script>
+    <script src="{{ url_for('static', filename='js/auto-data.js') }}"></script>
     <style>
+        .hosted-local-only p { font-size: 15.5px; line-height: 1.6; color: var(--text-2); max-width: 760px; margin: 8px 0 14px; }
+        .hosted-local-only pre { font-family: var(--mono); font-size: 12.5px; line-height: 1.7; background: #fff; border: 1px solid var(--figure-border); border-radius: 8px; padding: 12px 14px; overflow-x: auto; }
+        .hosted-local-only pre code { background: none; padding: 0; font-size: inherit; }
         .page-head .actions { margin-top: 12px; display: flex; gap: 18px; font-size: 14px; }
         .page-head .actions a { color: var(--accent); border-bottom: 1px solid rgba(15, 118, 110, 0.3); }
 
@@ -84,6 +89,23 @@
     <header class="page-head">
         <div class="kicker">Research agent · step 3 of 3</div>
         <h1>Vector store</h1>
+{% if hosted %}
+        <p class="subtitle">The vector store is a local Milvus server with on-device embeddings, so it is not part of the hosted demo.</p>
+    </header>
+
+    <div class="panel hosted-local-only">
+        <h2>Run it locally to use this page</h2>
+        <p>Hosted research runs keep their documents in memory and rank them by keyword match. Running
+            locally gives you the full pipeline: BGE embeddings, a persistent Milvus store you can browse
+            and search here (or in Attu), and saved results.</p>
+        <pre><code>git clone https://github.com/alpnix/c2i-data-collection
+cd c2i-data-collection
+python -m venv .venv &amp;&amp; source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env   # add your keys
+python app.py          # http://localhost:8080/vectordb</code></pre>
+    </div>
+{% else %}
         <p class="subtitle" id="subtitle">Connecting…</p>
         <div class="actions"><a href="#" id="refresh">Refresh</a></div>
     </header>
@@ -123,8 +145,10 @@
             <div class="results" id="docs"><div class="empty">Select an entity on the left to see its stored documents.</div></div>
         </main>
     </div>
+{% endif %}
 </div>
 
+{% if not hosted %}
 <script>
     const state = { summary: null, dataset: null, entity: null };
     const $ = (id) => document.getElementById(id);
@@ -261,5 +285,6 @@
 
     loadSummary();
 </script>
+{% endif %}
 </body>
 </html>

@@ -3,12 +3,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>auto-data · LLM agents for higher-education research data</title>
+    <title>auto-data · working notes</title>
     <meta name="description" content="auto-data: LLM agents that collect source-linked research data about schools and colleges from their own websites. Built for C2i, Davidson College.">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&family=Source+Sans+3:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/auto-data.css') }}">
+    <script>window.AUTO_DATA = {{ {"hosted": hosted, "maxEntities": hosted_max_entities} | tojson }};</script>
+    <script src="{{ url_for('static', filename='js/auto-data.js') }}"></script>
     <style>
         /* Fig. 1: the two agent pipelines */
         .lanes { display: grid; gap: 14px; }
@@ -107,13 +109,14 @@
 
 <header class="d-title">
     <div class="inner">
-        <div class="kicker">Working notes · research tooling</div>
+        <div class="kicker">Working notes · work in progress</div>
         <h1>auto-data: LLM agents that collect higher-education research data</h1>
         <p class="lede">
             You bring a list of colleges, faculty or programs and a research question in plain English.
             The agents read the institutions' own websites and return structured data in which every
             value links back to the page it came from.
         </p>
+        <p class="draft-note"><span class="draft-tag">Draft</span>These are working notes on an ongoing project, not a published paper. The results come from a small pilot and will change as the work continues.</p>
     </div>
 </header>
 
@@ -121,7 +124,7 @@
     <div class="inner">
         <div><h4>Authors</h4><p class="who">Alp Niksarlı</p><p class="who">Dmytro Kurdydyk</p></div>
         <div><h4>Affiliation</h4><p>C2i, Davidson College</p></div>
-        <div><h4>Updated</h4><p>Nov. 28, 2026</p></div>
+        <div><h4>Status</h4><p>Work in progress</p><p class="muted-sm">Last updated Nov. 28, 2026</p></div>
         <div><h4>Code</h4><p><a href="https://github.com/alpnix/c2i-data-collection" target="_blank" rel="noopener">alpnix/c2i-data-collection</a></p></div>
     </div>
 </div>
@@ -392,15 +395,8 @@
 
 <section class="appendix">
     <div class="inner">
-        <h3>Citation</h3>
-        <p style="margin-bottom:10px">If this tool helps your research, please cite it as:</p>
-<pre>@misc{autodata2026,
-  title        = {auto-data: LLM agents that collect higher-education research data},
-  author       = {Niksarl{\i}, Alp and Kurdydyk, Dmytro},
-  year         = {2026},
-  howpublished = {C2i, Davidson College},
-  url          = {https://github.com/alpnix/c2i-data-collection}
-}</pre>
+        <h3>About these notes</h3>
+        <p style="margin-bottom:18px">This page is a living draft that we update as the project moves forward. Nothing here has been peer reviewed, and the methods, numbers and conclusions may all change. Questions and suggestions are welcome through the <a href="https://github.com/alpnix/c2i-data-collection" target="_blank" rel="noopener">code repository</a>.</p>
         <h3>Reproducing the pilot</h3>
         <p>Pilot outputs live in <code>results/research/&lt;timestamp&gt;/</code> and <code>results/audit/&lt;timestamp&gt;/</code>. Costs are list-price estimates from <code>core/llm.py</code>; embeddings, scraping and the vector store run locally.</p>
     </div>
@@ -408,7 +404,7 @@
 
 <footer class="site-foot">
     <span><b>auto</b>-data · built for C2i, Davidson College</span>
-    <span>Pilot data from Nov. 24, 2026</span>
+    <span>Working draft · pilot data from Nov. 24, 2026</span>
 </footer>
 
 </body>
