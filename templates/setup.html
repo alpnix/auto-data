@@ -4,353 +4,136 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Setup · auto-data</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&family=Source+Sans+3:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/auto-data.css') }}">
     <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
+        .setup-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+        @media (max-width: 800px) { .setup-grid { grid-template-columns: 1fr; } }
 
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
-            background: #0a0a0a;
-            color: #e0e0e0;
-            padding: 20px;
-            line-height: 1.6;
-            min-height: 100vh;
-        }
-
-        .container {
-            max-width: 1200px;
-            margin: 0 auto;
-        }
-
-        header {
-            margin-bottom: 30px;
-        }
-
-        h1 {
-            font-size: 24px;
-            font-weight: 500;
-            color: #fff;
-            letter-spacing: -0.5px;
-            margin-bottom: 8px;
-        }
-
-        .subtitle {
-            font-size: 13px;
-            color: #666;
-        }
-
-        .setup-grid {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 20px;
-            margin-bottom: 20px;
-        }
-
-        @media (max-width: 800px) {
-            .setup-grid {
-                grid-template-columns: 1fr;
-            }
-        }
-
-        .card {
-            background: #1a1a1a;
-            border: 1px solid #2a2a2a;
-            border-radius: 8px;
-            padding: 20px;
-        }
-
+        .card { background: var(--figure-bg); border: 1px solid var(--figure-border); border-radius: 12px; padding: 18px; }
         .card h2 {
-            font-size: 14px;
+            font-family: var(--mono);
+            font-size: 12px;
             font-weight: 500;
+            letter-spacing: 0.06em;
             text-transform: uppercase;
-            letter-spacing: 1px;
-            margin-bottom: 15px;
-            color: #888;
+            margin-bottom: 12px;
         }
+        .card h2 .n { color: var(--accent); margin-right: 8px; }
+        .card h2 .opt { color: var(--muted); font-weight: 400; text-transform: none; letter-spacing: 0; }
 
         .drop-zone {
-            border: 2px dashed #333;
-            border-radius: 8px;
-            padding: 40px 20px;
+            border: 1.5px dashed #c3c9d0;
+            border-radius: 10px;
+            padding: 30px 20px;
             text-align: center;
             cursor: pointer;
-            transition: all 0.2s;
-            background: #111;
+            background: #fff;
+            transition: border-color 0.15s, background 0.15s;
         }
+        .drop-zone:hover, .drop-zone.dragover { border-color: var(--accent); background: #f0f7f5; }
+        .drop-zone.has-file { border-style: solid; border-color: var(--accent); }
+        .drop-icon { display: inline-flex; color: var(--muted); margin-bottom: 8px; }
+        .drop-zone:hover .drop-icon, .drop-zone.has-file .drop-icon { color: var(--accent); }
+        .drop-text { font-size: 15px; font-weight: 400; margin-bottom: 2px; }
+        .drop-hint { font-family: var(--mono); font-size: 11px; color: var(--muted); }
 
-        .drop-zone:hover {
-            border-color: #00ff88;
-            background: #0a1a0f;
-        }
+        .file-info { margin-top: 10px; font-family: var(--mono); font-size: 12px; }
+        .file-name { color: var(--accent-ink); font-weight: 500; }
+        .file-size { color: var(--muted); margin-left: 8px; }
 
-        .drop-zone.dragover {
-            border-color: #00ff88;
-            background: #0a1a0f;
-            transform: scale(1.02);
-        }
+        .extra-instructions, .actions, .log-section, .config-preview, .success-banner { grid-column: 1 / -1; }
 
-        .drop-zone.has-file {
-            border-color: #00ff88;
-            border-style: solid;
-        }
+        .schema-preview { display: none; margin-top: 12px; background: #fff; border: 1px solid var(--figure-border); border-radius: 8px; padding: 10px 12px; }
+        .schema-preview.show { display: grid; grid-template-columns: auto 1fr; gap: 3px 14px; }
+        .schema-item { display: contents; font-size: 13px; }
+        .schema-item .k { font-family: var(--mono); font-size: 11px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); padding-top: 2px; }
+        .schema-item span:not(.k) { font-weight: 400; word-break: break-word; }
 
-        .drop-icon {
-            font-size: 36px;
-            margin-bottom: 10px;
-            opacity: 0.5;
-        }
+        .row-range-label { font-family: var(--mono); font-size: 11px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+        .row-range-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+        .row-range-row input { width: 84px; }
+        .row-range-row .to { color: var(--muted); }
+        .row-range-row .count { font-family: var(--mono); font-size: 12px; color: var(--muted); }
 
-        .drop-text {
-            font-size: 14px;
-            color: #888;
-            margin-bottom: 8px;
-        }
+        .actions { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; padding: 6px 0; }
+        .status-text { font-size: 14px; color: var(--text-2); }
+        .model-selector { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+        .model-selector label { font-family: var(--mono); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+        .model-selector select { min-width: 200px; }
 
-        .drop-hint {
-            font-size: 11px;
-            color: #555;
-        }
+        .log-section .pane-body { padding: 0; }
+        .log-container { max-height: 220px; padding: 12px 16px; }
+        .log-entry { word-break: break-word; }
+        .log-entry.INFO { color: var(--text-2); }
+        .log-entry.OK { color: var(--ok); }
+        .log-entry.WARN { color: var(--warn); }
+        .log-entry.ERROR { color: var(--bad); }
 
-        .file-info {
-            margin-top: 15px;
-            padding: 10px;
-            background: #0a0a0a;
-            border-radius: 4px;
-            font-size: 12px;
-        }
-
-        .file-name {
-            color: #00ff88;
-            font-weight: 500;
-        }
-
-        .file-size {
-            color: #666;
-            margin-left: 10px;
-        }
-
-        .extra-instructions {
-            grid-column: 1 / -1;
-        }
-
-        textarea {
-            width: 100%;
-            background: #111;
-            border: 1px solid #2a2a2a;
-            border-radius: 6px;
-            padding: 12px;
-            color: #fff;
-            font-size: 13px;
-            font-family: inherit;
-            resize: vertical;
-            min-height: 100px;
-        }
-
-        textarea:focus {
-            outline: none;
-            border-color: #00ff88;
-        }
-
-        textarea::placeholder {
-            color: #555;
-        }
-
-        .actions {
-            grid-column: 1 / -1;
-            display: flex;
-            gap: 15px;
-            align-items: center;
-        }
-
-        button {
-            background: #00ff88;
-            color: #000;
-            border: none;
-            border-radius: 6px;
-            padding: 14px 28px;
-            font-size: 14px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: all 0.2s;
-        }
-
-        button:hover {
-            background: #00dd77;
-        }
-
-        button:disabled {
-            background: #333;
-            color: #666;
-            cursor: not-allowed;
-        }
-
-        button.secondary {
-            background: #2a2a2a;
-            color: #fff;
-        }
-
-        button.secondary:hover {
-            background: #333;
-        }
-
-        .status-text {
-            font-size: 13px;
-            color: #666;
-        }
-
-        .model-selector {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            margin-left: auto;
-        }
-
-        .model-selector label {
-            font-size: 12px;
-            color: #888;
-            white-space: nowrap;
-        }
-
-        .model-selector select {
-            background: #1a1a1a;
-            color: #ccc;
-            border: 1px solid #333;
-            border-radius: 6px;
-            padding: 8px 12px;
-            font-size: 13px;
-            cursor: pointer;
-        }
-
-        .model-selector select:focus {
-            outline: none;
-            border-color: #00ff88;
-        }
-
-        .log-section {
-            grid-column: 1 / -1;
-        }
-
-        .log-container {
-            background: #111;
-            border-radius: 6px;
-            padding: 15px;
-            max-height: 200px;
-            overflow-y: auto;
-            font-family: 'Courier New', monospace;
-            font-size: 12px;
-        }
-
-        .log-entry {
-            padding: 3px 0;
-            color: #aaa;
-        }
-
-        .log-entry.INFO { color: #888; }
-        .log-entry.OK { color: #00ff88; }
-        .log-entry.WARN { color: #ffaa44; }
-        .log-entry.ERROR { color: #ff4444; }
-
-        .config-preview {
-            grid-column: 1 / -1;
-            display: none;
-        }
-
-        .config-preview.show {
-            display: block;
-        }
-
+        .config-preview { display: none; }
+        .config-preview.show { display: block; }
         .config-code {
-            background: #111;
-            border-radius: 6px;
-            padding: 15px;
-            max-height: 400px;
+            margin: 0;
+            max-height: 440px;
             overflow: auto;
-            font-family: 'Courier New', monospace;
-            font-size: 11px;
+            font-family: var(--mono);
+            font-size: 12px;
+            line-height: 1.65;
             white-space: pre-wrap;
-            color: #aaa;
+            color: var(--text);
+            background: #fff;
+            padding: 14px 16px;
         }
 
         .success-banner {
-            background: #0a1a0f;
-            border: 1px solid #00ff88;
-            border-radius: 8px;
-            padding: 20px;
-            text-align: center;
             display: none;
-            grid-column: 1 / -1;
+            border-left: 3px solid var(--ok);
+            background: rgba(47, 125, 79, 0.07);
+            border-radius: 0 10px 10px 0;
+            padding: 16px 20px;
         }
+        .success-banner.show { display: block; }
+        .success-banner h3 { font-size: 18px; font-weight: 500; margin-bottom: 4px; }
+        .success-banner p { font-size: 15px; color: var(--text-2); margin-bottom: 6px; }
+        .success-banner p:last-child { margin-bottom: 0; }
 
-        .success-banner.show {
-            display: block;
-        }
+        input[type="file"] { display: none; }
 
-        .success-banner h3 {
-            color: #00ff88;
-            font-size: 18px;
-            margin-bottom: 10px;
-        }
-
-        .success-banner p {
-            color: #888;
-            font-size: 13px;
-            margin-bottom: 15px;
-        }
-
-        .success-banner a {
-            color: #00ff88;
-            text-decoration: none;
-        }
-
-        .success-banner a:hover {
-            text-decoration: underline;
-        }
-
-        .schema-preview {
-            margin-top: 15px;
-            padding: 10px;
-            background: #0a0a0a;
-            border-radius: 4px;
-            font-size: 11px;
-            display: none;
-        }
-
-        .schema-preview.show {
-            display: block;
-        }
-
-        .schema-item {
-            margin: 5px 0;
-            color: #888;
-        }
-
-        .schema-item span {
-            color: #00ff88;
-        }
-
-        input[type="file"] {
-            display: none;
+        @media (max-width: 720px) {
+            .model-selector { margin-left: 0; }
         }
     </style>
 </head>
 <body>
-    <div class="container">
-        <header>
-            <h1>Research Pipeline Setup</h1>
-            <p class="subtitle">Drop your instruction document and dataset to auto-configure the pipeline</p>
+    <nav class="site-nav">
+        <div class="inner">
+            <a class="brand" href="/"><b>auto</b>-data<span class="sep">/</span><span class="org">C2i, Davidson</span></a>
+            <ul class="nav-links">
+                <li><a href="/">overview</a></li>
+                <li><a href="/setup" class="active">setup</a></li>
+                <li><a href="/research">research</a></li>
+                <li><a href="/vectordb">vector<span class="hide-sm"> store</span></a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <div class="page">
+        <header class="page-head">
+            <div class="kicker">Research agent · step 1 of 3</div>
+            <h1>Pipeline setup</h1>
+            <p class="subtitle">Give the setup agent your research instructions and a dataset CSV. It writes the search plan, extraction fields and prompts into <code>config/pipeline_config.py</code> for you to review before saving.</p>
         </header>
 
         <div class="setup-grid">
             <!-- Instructions File -->
             <div class="card">
-                <h2>1. Instructions Document</h2>
+                <h2><span class="n">01</span>Instructions document</h2>
                 <div class="drop-zone" id="instructions-drop" onclick="document.getElementById('instructions-input').click()">
-                    <div class="drop-icon">📄</div>
+                    <div class="drop-icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg></div>
                     <div class="drop-text">Drop instructions file here</div>
-                    <div class="drop-hint">TXT, MD, or paste text below</div>
+                    <div class="drop-hint">TXT or MD, or paste text below</div>
                 </div>
                 <input type="file" id="instructions-input" accept=".txt,.md,.doc,.docx">
                 <div class="file-info" id="instructions-info" style="display: none;">
@@ -362,16 +145,16 @@
 Example:
 - Research goal: Collect faculty information
 - Look for degree info in profile pages
-- Email format: username@institution.edu" style="margin-top: 15px;"></textarea>
+- Email format: username@institution.edu" style="margin-top: 12px;"></textarea>
             </div>
 
             <!-- Dataset File -->
             <div class="card">
-                <h2>2. Dataset Schema (CSV)</h2>
+                <h2><span class="n">02</span>Dataset schema (CSV)</h2>
                 <div class="drop-zone" id="dataset-drop" onclick="document.getElementById('dataset-input').click()">
-                    <div class="drop-icon">📊</div>
+                    <div class="drop-icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M3 14h18M9 4v16M15 4v16"/></svg></div>
                     <div class="drop-text">Drop dataset CSV here</div>
-                    <div class="drop-hint">CSV with headers and sample data</div>
+                    <div class="drop-hint">CSV with headers and sample rows</div>
                 </div>
                 <input type="file" id="dataset-input" accept=".csv">
                 <div class="file-info" id="dataset-info" style="display: none;">
@@ -379,25 +162,25 @@ Example:
                     <span class="file-size" id="dataset-size"></span>
                 </div>
                 <div class="schema-preview" id="schema-preview">
-                    <div class="schema-item">Entity Type: <span id="schema-type"></span></div>
-                    <div class="schema-item">Entity Fields: <span id="schema-entity"></span></div>
-                    <div class="schema-item">Target Fields: <span id="schema-target"></span></div>
-                    <div class="schema-item">Total Rows: <span id="schema-rows"></span></div>
+                    <div class="schema-item"><span class="k">Entity type</span><span id="schema-type"></span></div>
+                    <div class="schema-item"><span class="k">Entity fields</span><span id="schema-entity"></span></div>
+                    <div class="schema-item"><span class="k">Target fields</span><span id="schema-target"></span></div>
+                    <div class="schema-item"><span class="k">Total rows</span><span id="schema-rows"></span></div>
                 </div>
-                <div class="row-range" id="row-range" style="display: none; margin-top: 15px;">
-                    <div style="font-size: 12px; color: #888; margin-bottom: 8px;">Select Row Range:</div>
-                    <div style="display: flex; gap: 10px; align-items: center;">
-                        <input type="number" id="start-row" min="0" value="0" style="width: 80px; background: #111; border: 1px solid #2a2a2a; border-radius: 4px; padding: 8px; color: #fff; font-size: 13px;">
-                        <span style="color: #666;">to</span>
-                        <input type="number" id="end-row" min="1" value="10" style="width: 80px; background: #111; border: 1px solid #2a2a2a; border-radius: 4px; padding: 8px; color: #fff; font-size: 13px;">
-                        <span style="color: #555; font-size: 11px;" id="row-count-label">(10 entities)</span>
+                <div class="row-range" id="row-range" style="display: none; margin-top: 14px;">
+                    <div class="row-range-label">Row range</div>
+                    <div class="row-range-row">
+                        <input type="number" id="start-row" min="0" value="0">
+                        <span class="to">to</span>
+                        <input type="number" id="end-row" min="1" value="10">
+                        <span class="count" id="row-count-label">(10 entities)</span>
                     </div>
                 </div>
             </div>
 
             <!-- Extra Instructions -->
             <div class="card extra-instructions">
-                <h2>3. Additional Instructions (Optional)</h2>
+                <h2><span class="n">03</span>Additional instructions <span class="opt">(optional)</span></h2>
                 <textarea id="extra-instructions" placeholder="Add any extra guidance for the agent...
 
 Example:
@@ -412,7 +195,7 @@ Example:
                 <button id="apply-btn" class="secondary" onclick="applyConfig()" style="display: none;">Apply & Save</button>
                 <span class="status-text" id="status-text">Upload both files to continue</span>
                 <div class="model-selector">
-                    <label for="setup-model-select">LLM:</label>
+                    <label for="setup-model-select">Model</label>
                     <select id="setup-model-select">
                         <option value="">Loading...</option>
                     </select>
@@ -420,22 +203,22 @@ Example:
             </div>
 
             <!-- Log Section -->
-            <div class="card log-section" id="log-section" style="display: none;">
-                <h2>Agent Log</h2>
-                <div class="log-container" id="log-container"></div>
+            <div class="pane log-section" id="log-section" style="display: none;">
+                <div class="pane-head"><span class="dot"></span>agent log</div>
+                <div class="pane-body"><div class="mono-window log-container" id="log-container"></div></div>
             </div>
 
             <!-- Config Preview -->
-            <div class="card config-preview" id="config-preview">
-                <h2>Generated Configuration</h2>
+            <div class="pane config-preview" id="config-preview">
+                <div class="pane-head"><span class="dot" style="background:var(--accent)"></span>config/pipeline_config.py · generated</div>
                 <pre class="config-code" id="config-code"></pre>
             </div>
 
             <!-- Success Banner -->
             <div class="success-banner" id="success-banner">
-                <h3>Configuration Applied!</h3>
-                <p>config/pipeline_config.py has been updated with your new dataset configuration.</p>
-                <p><a href="/research">Go to Research Dashboard →</a></p>
+                <h3>Configuration applied</h3>
+                <p><code>config/pipeline_config.py</code> has been updated with your new dataset configuration.</p>
+                <p><a href="/research">Go to the research dashboard →</a></p>
             </div>
         </div>
     </div>
