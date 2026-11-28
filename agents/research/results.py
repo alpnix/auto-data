@@ -36,8 +36,8 @@ class ResultsManager:
         folder.mkdir(exist_ok=True)
         return folder
 
-    def save_session(self, results: List[Dict], stats: Dict, folder: Path) -> Dict[str, str]:
-        config = load_config()
+    def save_session(self, results: List[Dict], stats: Dict, folder: Path, config=None) -> Dict[str, str]:
+        config = config if config is not None else load_config()
         fields = getattr(config, "EXTRACTION_FIELDS", []) or []
         entity_fields = get_entity_schema(config)["fields"]
         stats = {**stats, "timestamp": datetime.now().isoformat(), "session_folder": str(folder)}

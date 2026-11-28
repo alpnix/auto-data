@@ -21,43 +21,14 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
-from agents.research.config import CONFIG_PATH
-from core.llm import DEFAULT_MODEL, MODEL_CONFIGS, build_llm_client, chat_json, chat_text
+from agents.research.config import CONFIG_PATH, STANDARD_PROMPT_FUNCTION
+from core.llm import DEFAULT_MODEL, HOSTED, MODEL_CONFIGS, build_llm_client, chat_json, chat_text
 
 CONFIG_FILENAME = CONFIG_PATH.name
 
 # Column names containing one of these are treated as identifying the entity
 # (what we search for) rather than as a value to extract.
 ENTITY_HINTS = ("name", "institution", "university", "organization", "company", "state", "country", "id")
-
-
-# Fallback get_extraction_prompt, appended verbatim when the LLM's version fails validation.
-# It reads EXTRACTION_FIELDS from the same module at call time, so it is always consistent.
-STANDARD_PROMPT_FUNCTION = '''
-def get_extraction_prompt(entity: dict, context: str) -> str:
-    identity = " | ".join(f"{k}: {v}" for k, v in entity.items())
-    field_lines = "\\n".join(
-        f"- {f['key']}: {f.get('description', f.get('label', f['key']))}"
-        + (f" (e.g. {f['example']})" if f.get("example") else "")
-        for f in EXTRACTION_FIELDS
-    )
-    json_keys = ",\\n".join(f'  "{f["key"]}": ""' for f in EXTRACTION_FIELDS)
-    return f"""Extract information about the entity below from the provided sources.
-
-ENTITY: {identity}
-
-SOURCES:
-{context}
-
-FIELDS:
-{field_lines}
-
-Rules: use only what the sources support; write "Not available" for anything you cannot find.
-Return ONLY a JSON object with exactly these keys:
-{{
-{json_keys}
-}}"""
-'''
 
 
 @dataclass
@@ -81,11 +52,11 @@ def snake_case(text: str) -> str:
 
 
 class AgenticSetup:
-    def __init__(self, model: str = None):
+    def __init__(self, model: str = None, keys: Optional[Dict] = None):
         self.model_id = model or DEFAULT_MODEL
         self.logs: List[str] = []
         try:
-            self.client = build_llm_client(self.model_id)
+            self.client = build_llm_client(self.model_id, keys)
         except ValueError as e:
             self.client = None
             print(f"[WARN] {e} — setup agent will fall back to rule-based parsing")
@@ -229,6 +200,10 @@ Return ONLY valid Python code."""
         includes the context and every field key, replace it with a deterministic version
         that is built from EXTRACTION_FIELDS at run time.
         """
+        if HOSTED:
+            # Never execute generated code on the shared public server: the instructions that
+            # steer the LLM come from a visitor. Hosted runs use the standard prompt anyway.
+            return self._with_standard_prompt(code)
         keys = [t["key"] for t in schema.target_fields]
         try:
             ns: Dict = {}
@@ -241,6 +216,11 @@ Return ONLY valid Python code."""
         if ok:
             return code
         self.log("Generated get_extraction_prompt was unusable; replaced with the standard template", "WARN")
+        return self._with_standard_prompt(code)
+
+    @staticmethod
+    def _with_standard_prompt(code: str) -> str:
+        """Drop the generated get_extraction_prompt and append the standard one."""
         code = re.sub(r"\ndef get_extraction_prompt\([\s\S]*?(?=\n(?:[A-Z_]+\s*=|def |$))", "\n", code, count=1)
         return code.rstrip() + "\n\n" + STANDARD_PROMPT_FUNCTION
 

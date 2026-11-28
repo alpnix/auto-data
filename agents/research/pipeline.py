@@ -2,13 +2,19 @@
 Research pipeline: web search -> scrape -> vector store -> RAG extraction.
 
 Everything dataset-specific (entities, fields, search templates, prompt) comes
-from config/pipeline_config.py, so the same code runs for people, companies, etc.
+from the config (config/pipeline_config.py, or one submitted with the request), so the
+same code runs for people, companies, etc. Credentials come from the request's `keys`
+or the environment (core.llm.get_key).
+
+Document storage is the local Milvus vector store when it is available, otherwise an
+in-memory keyword store for the duration of the run (always on the hosted site).
 
 Components (in the order process_entity() uses them):
   generate_search_queries   fill SEARCH_QUERY_TEMPLATES with the entity's field values
   search                    Serper first, Google Custom Search as fallback
   scrape_content            fetch a URL, strip boilerplate, keep the first 5000 chars
-  store_in_vector_db        embed texts with BGE and store them in the local Milvus (agents/research/vectordb.py)
+  store_in_vector_db        embed texts with BGE and store them in the local Milvus (agents/research/vectordb.py),
+                            or keep them in memory (agents/research/memory_store.py)
   semantic_search_vdb       cosine-similarity retrieval scoped to one entity
   extract_entity_info       per-field retrieval -> one LLM call -> JSON + confidence
   vdb_retry_missing_fields  second focused LLM pass for empty / low-confidence fields
@@ -24,8 +30,8 @@ from bs4 import BeautifulSoup
 from dotenv import load_dotenv
 
 from agents.research.config import get_entity_display, get_entity_primary_value, get_entity_schema, load_config
-from agents.research.vectordb import VectorStore, get_embedder, get_store
-from core.llm import DEFAULT_MODEL, MODEL_CONFIGS, build_llm_client, chat_json, estimate_cost
+from agents.research.memory_store import MemoryStore
+from core.llm import DEFAULT_MODEL, HOSTED, MODEL_CONFIGS, build_llm_client, chat_json, estimate_cost, get_key
 
 load_dotenv()
 
@@ -51,14 +57,18 @@ def _is_missing(value) -> bool:
 
 
 class ResearchPipeline:
-    def __init__(self, model: str = DEFAULT_MODEL):
+    def __init__(self, model: str = DEFAULT_MODEL, keys: Optional[Dict] = None, config=None):
+        """`keys`: per-request credentials; `config`: a parsed config (default: the file on disk)."""
         self.model = model
-        self.store: Optional[VectorStore] = None
-        self.dataset = "default"  # set per run from config.DATASET_NAME; scopes VDB rows
+        self.keys = keys
+        self.config = config if config is not None else load_config()
+        self.store = None  # VectorStore or MemoryStore, chosen in initialize()
+        self.store_notice = None  # why the in-memory store is used, if it is
+        self.dataset = getattr(self.config, "DATASET_NAME", "") or "default"  # scopes VDB rows
         self.llm = None
-        self.serper_key = os.getenv("SERPER_API_KEY") or os.getenv("SERPER")
-        self.google_key = os.getenv("GOOGLE_CUSTOM_SEARCH_KEY")
-        self.google_cse = os.getenv("GOOGLE_CSE_ID")
+        self.serper_key = get_key("SERPER_API_KEY", keys) or (None if HOSTED else os.getenv("SERPER"))
+        self.google_key = get_key("GOOGLE_CUSTOM_SEARCH_KEY", keys)
+        self.google_cse = get_key("GOOGLE_CSE_ID", keys)
         self.search_count = 0
         self.serper_credits = 0
         self.google_queries = 0
@@ -66,24 +76,36 @@ class ResearchPipeline:
     # ── lifecycle ────────────────────────────────────────────────────────────
 
     def initialize(self):
-        """Load the embedding model, the LLM client and the Milvus collection."""
-        embedder = get_embedder()
+        """Load the LLM client and the document store (Milvus + embeddings, else in-memory)."""
         try:
-            self.llm = build_llm_client(self.model)
+            self.llm = build_llm_client(self.model, self.keys)
             print(f"[OK] LLM: {MODEL_CONFIGS[self.model]['label']}")
         except ValueError as e:
             print(f"[WARN] {e} — extraction will be skipped")
-        self.store = get_store()
-        dim_fn = getattr(embedder, "get_embedding_dimension", None) or embedder.get_sentence_embedding_dimension
-        self.store.ensure_collection(dim_fn())
-        print(f"[OK] Vector store: {self.store.uri} / {self.store.collection}")
+        if HOSTED:
+            self.store = MemoryStore()
+            self.store_notice = "Hosted demo: documents are ranked by keyword match in memory (no vector store)."
+        else:
+            try:
+                from agents.research.vectordb import get_embedder, get_store  # heavy: torch + pymilvus
+                embedder = get_embedder()
+                self.store = get_store()
+                dim_fn = getattr(embedder, "get_embedding_dimension", None) or embedder.get_sentence_embedding_dimension
+                self.store.ensure_collection(dim_fn())
+            except Exception as e:
+                self.store = MemoryStore()
+                self.store_notice = (f"Vector store unavailable ({type(e).__name__}: {e}); "
+                                     "using in-memory keyword ranking for this run.")
+        if self.store_notice:
+            print(f"[WARN] {self.store_notice}")
+        print(f"[OK] Document store: {self.store.uri} / {self.store.collection}")
 
     def cleanup(self):
         """Nothing to release: the shared vector store and embedder live for the whole process."""
 
     def metrics(self) -> Dict:
-        """Usage and estimated USD cost so far. Embeddings, scraping and the vector store run
-        locally and cost nothing; LLM and search costs are list-price estimates."""
+        """Usage and estimated USD cost so far. Embeddings, scraping and the document store
+        cost nothing; LLM and search costs are list-price estimates."""
         usage = dict(getattr(self.llm, "usage", None) or {"calls": 0, "input_tokens": 0, "output_tokens": 0})
         llm_cost = estimate_cost(self.model, usage)
         search_cost = self.serper_credits * SERPER_USD_PER_CREDIT + self.google_queries * GOOGLE_CSE_USD_PER_QUERY
@@ -103,7 +125,7 @@ class ResearchPipeline:
 
     def generate_search_queries(self, entity: Dict) -> List[Dict]:
         """Substitute {{field}} / {field} placeholders in each template with entity values."""
-        config = load_config()
+        config = self.config
         templates = getattr(config, "SEARCH_QUERY_TEMPLATES", None) or [
             "{{%s}} profile" % get_entity_schema(config)["primary_field"],
         ]
@@ -206,7 +228,7 @@ class ResearchPipeline:
     def _retrieve_context(self, entity: Dict, entity_id: str, fields: List[Dict],
                           top_k: int, max_docs: int) -> str:
         """One VDB query per field, deduplicated by URL, formatted as numbered sources."""
-        name = get_entity_primary_value(entity)
+        name = get_entity_primary_value(entity, self.config)
         seen, docs = set(), []
         for f in fields:
             query = f"{name} {f.get('label', '')} {f.get('description', '')}"
@@ -224,7 +246,7 @@ class ResearchPipeline:
         """Retrieve field-relevant context from the VDB and ask the LLM for all fields at once."""
         if not self.llm:
             return {"error": "LLM not configured"}
-        config = load_config()
+        config = self.config
         fields = getattr(config, "EXTRACTION_FIELDS", []) or []
         context = self._retrieve_context(entity, entity_id, fields, top_k=4, max_docs=12)
 
@@ -263,7 +285,7 @@ class ResearchPipeline:
         if not weak:
             return info
 
-        config = load_config()
+        config = self.config
         by_key = {f["key"]: f for f in getattr(config, "EXTRACTION_FIELDS", []) or []}
         fields = [by_key.get(k, {"key": k, "label": k}) for k in sorted(weak)]
         context = self._retrieve_context(entity, entity_id, fields, top_k=5, max_docs=10)
@@ -294,9 +316,8 @@ class ResearchPipeline:
         (search, result, scraping, storing, extracting) for live UIs.
         """
         emit = on_event or (lambda *_: None)
-        config = load_config()
+        config = self.config
         entity_id = get_entity_primary_value(entity, config)
-        self.dataset = getattr(config, "DATASET_NAME", "") or "default"
         print(f"\n=== {get_entity_display(entity, config)} ===")
 
         docs, seen = [], set()

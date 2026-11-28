@@ -12,6 +12,12 @@ Components:
   MODEL_CONFIGS         registry of supported chat models and how to reach them
   get_available_models  models that can be used right now (key or AWS credentials present)
   build_llm_client      returns an object with .complete(system, user, max_tokens) -> str
+  HOSTED / KEY_NAMES    hosted mode and the credential names a visitor may supply per request
+
+Credentials ("keys") are looked up in a per-request dict first (keys a visitor typed into the
+web UI), then in the environment / .env. In hosted mode (the public Vercel deployment) the
+environment is never consulted: only the visitor's own keys are used, so the server's AWS role
+or any server-side variable can't be spent by visitors.
   chat_text / chat_json one call returning text, or parsed JSON (None if not valid JSON)
   client.usage          per-client running totals: calls, input_tokens, output_tokens
   estimate_cost         USD estimate for a usage dict from MODEL_CONFIGS[...]["price"]
@@ -25,7 +31,15 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-AWS_REGION = os.getenv("AWS_REGION") or os.getenv("AWS_DEFAULT_REGION") or "us-east-1"
+# Hosted = the public deployment (Vercel sets VERCEL=1). AUTO_DATA_HOSTED=1 forces it locally for testing.
+HOSTED = bool(os.getenv("VERCEL")) or os.getenv("AUTO_DATA_HOSTED") == "1"
+
+# Credential names a request may carry (anything else in a request's key dict is ignored).
+KEY_NAMES = (
+    "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "DEEPSEEK_API_KEY",
+    "AWS_BEARER_TOKEN_BEDROCK", "AWS_REGION",
+    "SERPER_API_KEY", "GOOGLE_CUSTOM_SEARCH_KEY", "GOOGLE_CSE_ID",
+)
 
 # provider "openai": base_url + env_keys (first non-empty env var is the API key).
 # provider "bedrock": the key is the Bedrock model / inference-profile id.
@@ -64,14 +78,29 @@ DEFAULT_MODEL = "us.amazon.nova-lite-v1:0"
 
 # ── credential discovery ─────────────────────────────────────────────────────
 
-def _api_key_for(cfg: Dict) -> Optional[str]:
-    return next((os.getenv(k) for k in cfg.get("env_keys", []) if os.getenv(k)), None)
+def get_key(name: str, keys: Optional[Dict] = None) -> Optional[str]:
+    """`name` from the request's keys, else (not hosted) from the environment."""
+    value = (keys or {}).get(name)
+    if value:
+        return value
+    return None if HOSTED else (os.getenv(name) or None)
 
 
-def _aws_credentials_present() -> bool:
-    """True if boto3 can resolve credentials (env vars, AWS_PROFILE, ~/.aws, instance role)."""
-    if os.getenv("AWS_BEARER_TOKEN_BEDROCK"):
+def _aws_region(keys: Optional[Dict] = None) -> str:
+    return get_key("AWS_REGION", keys) or (None if HOSTED else os.getenv("AWS_DEFAULT_REGION")) or "us-east-1"
+
+
+def _api_key_for(cfg: Dict, keys: Optional[Dict] = None) -> Optional[str]:
+    return next((v for v in (get_key(k, keys) for k in cfg.get("env_keys", [])) if v), None)
+
+
+def _aws_credentials_present(keys: Optional[Dict] = None) -> bool:
+    """True if a Bedrock API key is given, or (not hosted) boto3 can resolve credentials
+    (env vars, AWS_PROFILE, ~/.aws, instance role)."""
+    if get_key("AWS_BEARER_TOKEN_BEDROCK", keys):
         return True
+    if HOSTED:
+        return False
     try:
         import boto3
         return boto3.Session().get_credentials() is not None
@@ -79,14 +108,14 @@ def _aws_credentials_present() -> bool:
         return False
 
 
-def _is_available(cfg: Dict) -> bool:
-    return _aws_credentials_present() if cfg["provider"] == "bedrock" else bool(_api_key_for(cfg))
+def _is_available(cfg: Dict, keys: Optional[Dict] = None) -> bool:
+    return _aws_credentials_present(keys) if cfg["provider"] == "bedrock" else bool(_api_key_for(cfg, keys))
 
 
-def get_available_models() -> List[Dict]:
+def get_available_models(keys: Optional[Dict] = None) -> List[Dict]:
     """Models that can actually be used right now, in registry order."""
     return [{"id": mid, "label": cfg["label"], "provider": cfg["provider"]}
-            for mid, cfg in MODEL_CONFIGS.items() if _is_available(cfg)]
+            for mid, cfg in MODEL_CONFIGS.items() if _is_available(cfg, keys)]
 
 
 # ── clients ──────────────────────────────────────────────────────────────────
@@ -173,9 +202,9 @@ class AnthropicClient(_UsageMixin):
 class BedrockClient(_UsageMixin):
     """Amazon Bedrock Converse API with SigV4 (standard AWS credential chain)."""
 
-    def __init__(self, model_id: str):
+    def __init__(self, model_id: str, region: str):
         import boto3
-        self.client = boto3.client("bedrock-runtime", region_name=AWS_REGION)
+        self.client = boto3.client("bedrock-runtime", region_name=region)
         self.model_id = model_id
         self._init_usage()
 
@@ -191,19 +220,21 @@ class BedrockClient(_UsageMixin):
         return "".join(part.get("text", "") for part in response["output"]["message"]["content"])
 
 
-def build_llm_client(model_id: str):
-    """Client for `model_id`; raises ValueError if the model is unknown or has no credentials."""
+def build_llm_client(model_id: str, keys: Optional[Dict] = None):
+    """Client for `model_id`; raises ValueError if the model is unknown or has no credentials.
+    `keys` are per-request credentials (see get_key)."""
     cfg = MODEL_CONFIGS.get(model_id)
     if not cfg:
         raise ValueError(f"Unknown model: {model_id}")
     if cfg["provider"] == "bedrock":
-        bearer = os.getenv("AWS_BEARER_TOKEN_BEDROCK")
+        region = _aws_region(keys)
+        bearer = get_key("AWS_BEARER_TOKEN_BEDROCK", keys)
         if bearer:
-            return OpenAICompatClient(model_id, bearer, f"https://bedrock-runtime.{AWS_REGION}.amazonaws.com/openai/v1")
-        if not _aws_credentials_present():
+            return OpenAICompatClient(model_id, bearer, f"https://bedrock-runtime.{region}.amazonaws.com/openai/v1")
+        if not _aws_credentials_present(keys):
             raise ValueError(f"No AWS credentials for {model_id} (set AWS_PROFILE or AWS_BEARER_TOKEN_BEDROCK)")
-        return BedrockClient(model_id)
-    api_key = _api_key_for(cfg)
+        return BedrockClient(model_id, region)
+    api_key = _api_key_for(cfg, keys)
     if not api_key:
         raise ValueError(f"No API key for {model_id} (tried {cfg['env_keys']})")
     if cfg["provider"] == "anthropic":

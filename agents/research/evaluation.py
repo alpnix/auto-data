@@ -82,10 +82,11 @@ class Evaluator:
         summary["overall_accuracy"] = (summary["exact_matches"] + summary["semantic_matches"]) / scored if scored else None
         return {"entity": entity_name, "fields": per_field, "summary": summary}
 
-    def evaluate_batch(self, results: List[Dict], ground_truth: Dict, fields: List[Dict]) -> Dict:
+    def evaluate_batch(self, results: List[Dict], ground_truth: Dict, fields: List[Dict], config=None) -> Dict:
+        """`config` identifies each entity's primary field (default: the config file on disk)."""
         entities, totals = [], Counter()
         for r in results:
-            name = get_entity_primary_value(r.get("entity", {}))
+            name = get_entity_primary_value(r.get("entity", {}), config)
             ev = self.evaluate_entity(name, r.get("extracted_info", {}), ground_truth.get(name), fields)
             entities.append(ev)
             totals.update({k: v for k, v in ev["summary"].items() if isinstance(v, int)})
