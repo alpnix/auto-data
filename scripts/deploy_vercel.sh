@@ -3,6 +3,7 @@
 #
 #   scripts/deploy_vercel.sh            # project "auto-data-c2i" -> auto-data-c2i.vercel.app
 #   VERCEL_PROJECT=my-copy scripts/deploy_vercel.sh
+#   VERCEL_SCOPE=<team> scripts/deploy_vercel.sh   # first deploy, if your account has several teams
 #
 # Vercel only reads requirements.txt, and the repo's one pulls in torch and Milvus for local
 # runs. So this builds a clean copy in a temp dir with an allow-list of files (never .env,
@@ -13,6 +14,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 PROJECT="${VERCEL_PROJECT:-auto-data-c2i}"
+SCOPE=(); [ -n "${VERCEL_SCOPE:-}" ] && SCOPE=(--scope "$VERCEL_SCOPE")
 STAGE="$(mktemp -d)"
 trap 'rm -rf "$STAGE"' EXIT
 
@@ -34,7 +36,7 @@ echo "3.12" > "$STAGE/.python-version"
 if [ -f "$ROOT/.vercel/project.json" ]; then
   cp -R "$ROOT/.vercel" "$STAGE/.vercel"
 else
-  (cd "$STAGE" && vercel link --yes --project "$PROJECT")
+  (cd "$STAGE" && vercel link --yes --project "$PROJECT" ${SCOPE[@]+"${SCOPE[@]}"})
   cp -R "$STAGE/.vercel" "$ROOT/.vercel"
 fi
 
