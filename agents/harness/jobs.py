@@ -256,7 +256,7 @@ def job_from_config(config, name: str = "custom") -> Dict:
     """A pipeline config (config/pipeline_config.py, or one parsed from a browser) -> job spec.
     Only its literal sections are used: dataset name/description, entity schema, rows, fields,
     search templates and ground truth."""
-    from agents.research.config import get_entity_schema
+    from agents.setup.config import get_entity_schema
     schema = get_entity_schema(config)
     dataset = getattr(config, "DATASET_NAME", "") or name
     description = getattr(config, "DATASET_DESCRIPTION", "")

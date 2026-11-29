@@ -1,5 +1,5 @@
 # Dependencies of the hosted demo only (scripts/deploy_vercel.sh installs this as requirements.txt).
-# No torch / sentence-transformers / pymilvus / milvus-lite: hosted runs use the in-memory store.
+# No openpyxl: the college audit reads its exported fields.json / colleges.csv, never the workbook.
 # No boto3: hosted Bedrock goes through its OpenAI-compatible endpoint with a Bedrock API key.
 flask>=3.0.0
 python-dotenv>=1.0.0

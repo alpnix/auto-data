@@ -237,8 +237,8 @@
         const bar = document.createElement('div');
         bar.className = 'hosted-bar';
         bar.innerHTML = `<div class="inner">Hosted demo: bring your own API keys
-            (<a href="/run#keys">add them on the Run page</a>), runs are limited to ${flags.maxEntities} entities,
-            and the vector store is local-only. For the full version,
+            (<a href="/run#keys">add them on the Run page</a>), and runs are limited to ${flags.maxEntities} rows
+            (1 college for the audit). For bigger runs,
             <a href="${REPO}#readme" target="_blank" rel="noopener">run it from GitHub</a>.</div>`;
         const nav = document.querySelector('.site-nav');
         if (nav) nav.after(bar);

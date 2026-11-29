@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
-from agents.research.config import CONFIG_PATH, STANDARD_PROMPT_FUNCTION
+from agents.setup.config import CONFIG_PATH, STANDARD_PROMPT_FUNCTION
 from core.llm import DEFAULT_MODEL, HOSTED, MODEL_CONFIGS, build_llm_client, chat_json, chat_text
 
 CONFIG_FILENAME = CONFIG_PATH.name
@@ -258,6 +258,7 @@ Return JSON: {{"valid": true/false, "issues": ["..."]}}"""
             compile(code, CONFIG_FILENAME, "exec")
         except SyntaxError as e:
             return False, f"Invalid Python syntax: {e}"
+        CONFIG_PATH.parent.mkdir(parents=True, exist_ok=True)
         CONFIG_PATH.write_text(code)
         return True, "Wrote config/pipeline_config.py"
 

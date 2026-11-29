@@ -33,7 +33,7 @@ from agents.harness.loop import run_entity
 from agents.harness.jobs import load_job
 from agents.harness.task import ROOT, is_missing
 from agents.harness.tools import WebTools
-from agents.research.evaluation import Evaluator
+from agents.harness.evaluation import Evaluator
 from core.llm import MODEL_CONFIGS, build_llm_client
 
 load_dotenv()

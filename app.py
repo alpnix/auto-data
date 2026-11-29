@@ -31,23 +31,21 @@ HOSTED_DEADLINE_S; results go back to the browser as downloads instead of being 
 
 import base64
 import binascii
-import csv
 import json
 import queue
-import re
 import threading
 import time
-from datetime import datetime
 
 from flask import Flask, Response, jsonify, redirect, render_template, request
 
 from agents.harness.jobs import default_fields, default_rows, job_from_config, job_from_spec, list_jobs, load_job
 from agents.harness.loop import run_entity
+from agents.harness.runs import row_out, save_run
 from agents.harness.task import ROOT
 from agents.harness.tools import WebTools
-from agents.research.config import load_config, parse_config_source
-from agents.research.evaluation import Evaluator
-from agents.research.setup_agent import AgenticSetup
+from agents.setup.config import load_config, parse_config_source
+from agents.harness.evaluation import Evaluator
+from agents.setup.setup_agent import AgenticSetup
 from core.llm import DEFAULT_MODEL, HOSTED, KEY_NAMES, MODEL_CONFIGS, build_llm_client, get_available_models
 
 # The hosted site must finish a run inside Vercel's 300 s function limit (Hobby plan).
@@ -56,7 +54,6 @@ HOSTED_DEFAULT_ROWS = 3
 HOSTED_DEADLINE_S = 240
 LOCAL_MAX_ROWS = 100                # one web request; use python -m agents.bench for bigger batches
 MAX_FIELDS = 60
-RUNS_DIR = ROOT / "results" / "runs"
 
 app = Flask(__name__)
 evaluator = Evaluator()
@@ -261,32 +258,6 @@ def _accuracy(evaluations):
             "per_field": per_field}
 
 
-def _row_out(task, result):
-    """The finished row as flat columns: the job's own row when it has checks, else id + answers."""
-    if result.get("row"):
-        return result["row"]
-    entity = result["entity"]
-    out = {k: v for k, v in entity.items()}
-    out.update({f.key: result["answers"].get(f.key, "") for f in task.fields})
-    out["sources"] = "; ".join(result.get("consulted", []))
-    return out
-
-
-def _save_run(task, model, results, summary):
-    folder = RUNS_DIR / f"{datetime.now():%Y%m%d_%H%M%S}_{re.sub(r'[^A-Za-z0-9_-]+', '_', task.job or 'job')}"
-    folder.mkdir(parents=True, exist_ok=True)
-    (folder / "run.json").write_text(json.dumps({"job": task.job, "title": task.title, "model": model,
-                                                  "summary": summary, "results": results},
-                                                 indent=2, ensure_ascii=False, default=str))
-    rows = [_row_out(task, r) for r in results if "error" not in r]
-    columns = list(dict.fromkeys(k for r in rows for k in r))
-    with open(folder / "rows.csv", "w", newline="", encoding="utf-8") as f:
-        w = csv.DictWriter(f, fieldnames=columns, extrasaction="ignore")
-        w.writeheader()
-        w.writerows(rows)
-    return folder
-
-
 @app.route("/api/run", methods=["POST"])
 def run_job():
     body = request.get_json(silent=True) or {}
@@ -380,11 +351,11 @@ def run_job():
                    "needs_review": sum(1 for r in ok if (r.get("row") or {}).get("coding_status") == "Needs review"),
                    "qa_flags": sum(len((r.get("checks") or {}).get("qa_flags", [])) for r in ok)}
         yield sse("done", summary)
-        rows = [_row_out(task, r) for r in ok]
+        rows = [row_out(task, r) for r in ok]
         yield sse("results", {"job": task.job, "title": task.title, "summary": summary, "rows": rows,
                               "results": results})
         if not HOSTED and ok:
-            folder = _save_run(task, model, results, summary)
+            folder = save_run(task, model, results, summary)
             yield sse("saved", {"folder": str(folder.relative_to(ROOT))})
 
     return Response(stream(), mimetype="text/event-stream",
