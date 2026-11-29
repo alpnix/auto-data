@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Run · auto-data</title>
+    <title>Try the agent · auto-data</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&family=Source+Sans+3:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
@@ -28,6 +28,32 @@
         .job .t { font-weight: 600; font-size: 15px; margin-bottom: 3px; }
         .job .d { font-size: 13.5px; color: var(--text-2); line-height: 1.45; }
         .job .m { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-top: 8px; letter-spacing: 0.03em; }
+
+        .jobs.own .job:not(.own-card) { display: none; }
+        .own-head { display: none; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+        .jobs.own + .own-head, .own-head.show { display: flex; }
+        .own-head .t { font-weight: 600; font-size: 16px; }
+        .own-panel { display: none; }
+        .own-panel.show { display: block; }
+        .own-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        .drop { border: 1.5px dashed #c3c9d0; border-radius: 10px; padding: 18px 14px; text-align: center; cursor: pointer; background: #fff; transition: border-color 0.15s, background 0.15s; }
+        .drop:hover, .drop.dragover, .drop:focus-visible { border-color: var(--accent); background: #f0f7f5; outline: none; }
+        .drop.has-file { border-style: solid; border-color: var(--accent); }
+        .drop .dt { font-size: 15px; }
+        .drop .dh { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-top: 2px; }
+        .drop .df { font-family: var(--mono); font-size: 12px; color: var(--accent-ink); margin-top: 6px; overflow-wrap: anywhere; }
+        .own-panel textarea { margin-top: 10px; min-height: 96px; }
+        .own-panel label.lab { display: block; font-family: var(--mono); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin: 14px 0 0; }
+        .own-actions { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 14px; }
+        .own-log { margin-top: 12px; max-height: 200px; overflow: auto; background: #fff; border: 1px solid var(--figure-border); border-radius: 8px; padding: 10px 12px; font-family: var(--mono); font-size: 12px; line-height: 1.6; color: var(--text-2); }
+        .own-log:empty { display: none; }
+        .own-log .ERROR { color: var(--bad); } .own-log .OK { color: var(--ok); } .own-log .WARN { color: var(--warn); }
+        .own-done { margin-top: 12px; border-left: 3px solid var(--ok); background: rgba(47, 125, 79, 0.07); border-radius: 0 8px 8px 0; padding: 10px 14px; font-size: 14px; }
+        .own-done[hidden] { display: none; }
+        .own-done details { margin-top: 6px; }
+        .own-done pre { margin-top: 8px; max-height: 320px; overflow: auto; background: #fff; border: 1px solid var(--figure-border); border-radius: 6px; padding: 10px 12px; font-family: var(--mono); font-size: 11.5px; white-space: pre-wrap; }
+        .blocked { opacity: 0.45; pointer-events: none; }
+        input[type="file"] { display: none; }
 
         /* 03 rows */
         .rows-wrap { overflow-x: auto; background: #fff; border: 1px solid var(--figure-border); border-radius: 8px; }
@@ -106,7 +132,7 @@
         .downloads .path { font-family: var(--mono); font-size: 12.5px; color: var(--muted); }
 
         @media (max-width: 640px) {
-            .add-field { grid-template-columns: 1fr; }
+            .add-field, .own-grid { grid-template-columns: 1fr; }
             table.answers td.f { width: 38%; }
             .stat { border-right: none; border-bottom: 1px solid var(--rule); }
         }
@@ -118,8 +144,7 @@
             <a class="brand" href="/"><b>auto</b>-data<span class="sep">/</span><span class="org">C2i, Davidson</span></a>
             <ul class="nav-links">
                 <li><a href="/">overview</a></li>
-                <li><a href="/run" class="active">run</a></li>
-                <li><a href="/setup">own job</a></li>
+                <li><a href="/try" class="active">try the agent</a></li>
             </ul>
         </div>
     </nav>
@@ -127,8 +152,8 @@
     <div class="page">
         <header class="page-head">
             <div class="kicker">Data agent</div>
-            <h1>Run a job</h1>
-            <p class="subtitle">One agent, any job. Pick a job, keep or change the rows and fields it collects, and watch the agent search, read and answer round by round.{% if hosted %} The hosted demo runs a few rows at a time on your own keys.{% endif %}</p>
+            <h1>Try the agent</h1>
+            <p class="subtitle">One agent, any data-collection job. Start from one of C2i's jobs or bring your own spreadsheet, choose what to collect, and watch the agent search, read and answer round by round.{% if hosted %} The hosted demo runs a few rows at a time on your own keys.{% endif %}</p>
         </header>
 
         <div class="steps">
@@ -140,9 +165,40 @@
             <section class="card">
                 <h2><span class="n">02</span>Job</h2>
                 <div class="jobs" id="jobs" role="radiogroup" aria-label="Job"><p class="hint">Loading jobs…</p></div>
+                <div class="own-head" id="own-head">
+                    <span class="t">Your own job</span>
+                    <button type="button" class="link-btn" id="own-back">← Back to C2i's jobs</button>
+                </div>
+                <div class="own-panel" id="own-panel">
+                    <p class="hint">Give the agent a spreadsheet of the rows to research (people, colleges, programs…) and plain-English instructions. A setup agent reads both and drafts the job: which columns identify a row, which fields to fill, and where to start searching. Filled-in values in your CSV become an answer key the results are scored against.</p>
+                    <div class="own-grid">
+                        <div>
+                            <div class="drop" id="ins-drop" tabindex="0" role="button" aria-label="Upload instructions file">
+                                <div class="dt">Instructions</div><div class="dh">TXT or MD, or type below</div><div class="df" id="ins-file"></div>
+                            </div>
+                            <input type="file" id="ins-input" accept=".txt,.md">
+                            <textarea id="ins-text" placeholder="What should the agent collect, and from where?&#10;&#10;e.g. For each faculty member, find where they got their PhD and bachelor's degree, their rank and department. Prefer the college's own profile pages."></textarea>
+                        </div>
+                        <div>
+                            <div class="drop" id="csv-drop" tabindex="0" role="button" aria-label="Upload CSV file">
+                                <div class="dt">Spreadsheet (CSV)</div><div class="dh">one row per thing to research</div><div class="df" id="csv-file"></div>
+                            </div>
+                            <input type="file" id="csv-input" accept=".csv,text/csv">
+                            <textarea id="csv-text" spellcheck="false" placeholder="Or paste CSV here&#10;&#10;name,institution,phd,email&#10;Jane Doe,Example College,,&#10;"></textarea>
+                        </div>
+                    </div>
+                    <label class="lab" for="extra-text">Anything else <span style="text-transform:none;letter-spacing:0">(optional)</span></label>
+                    <textarea id="extra-text" style="min-height:60px" placeholder="e.g. Only use .edu sites. Ignore LinkedIn."></textarea>
+                    <div class="own-actions">
+                        <button type="button" id="own-generate" disabled>Draft the job</button>
+                        <span class="run-status" id="own-status">Add instructions and a CSV. Uses the model picked in step 05.</span>
+                    </div>
+                    <div class="own-log" id="own-log"></div>
+                    <div class="own-done" id="own-done" hidden></div>
+                </div>
             </section>
 
-            <section class="card">
+            <section class="card" id="step-rows">
                 <h2><span class="n">03</span>Rows <span class="opt" id="rows-note"></span></h2>
                 <p class="hint" id="rows-hint"></p>
                 <div class="rows-wrap"><table class="rows" id="rows-table"></table></div>
@@ -159,7 +215,7 @@
                 </details>
             </section>
 
-            <section class="card">
+            <section class="card" id="step-fields">
                 <h2><span class="n">04</span>Fields to collect</h2>
                 <div class="field-tools">
                     <span id="fields-count"></span>
@@ -220,46 +276,157 @@
                 select.innerHTML = '<option value="">Error loading models</option>';
             }
             refreshStart();
+            ownReady();
         }
         document.addEventListener('autodata:keys', loadModels);
 
         // ── 02 jobs ─────────────────────────────────────────────────────────
+        // C2i's jobs come from /api/jobs; "your own job" is drafted on this page by the setup agent
+        // and kept in this browser (AutoData.config), then sent with each run as plain data.
+        const OWN = { name: 'custom', title: 'Your own job', kind: 'research', source: 'browser' };
+
         async function loadJobs() {
             const data = await (await fetch('/api/jobs')).json();
-            state.jobs = data.jobs || [];
-            const browserConfig = AutoData.hosted ? AutoData.config.get() : null;
-            if (browserConfig) state.jobs.push({ name: 'custom', title: 'Your job (from Own job)', summary: 'The job you made on the Own job page, kept in this browser.', kind: 'research', source: 'browser' });
-            $('jobs').innerHTML = state.jobs.map((j, i) => `
+            state.jobs = (data.jobs || []).filter(j => j.name !== 'custom');
+            $('jobs').innerHTML = state.jobs.map(j => `
                 <label class="job">
-                    <input type="radio" name="job" value="${esc(j.name)}" ${i === 0 ? 'checked' : ''}>
+                    <input type="radio" name="job" value="${esc(j.name)}">
                     <div class="t">${esc(j.title)}</div>
                     <div class="d">${esc(j.summary)}</div>
                     <div class="m">${j.rows ? `${+j.rows} ${esc(j.row_label || 'row')}s` : ''}${j.has_answer_key ? ' · answer key' : ''}${j.checks ? ' · evidence checks' : ''}${(j.context_files || []).length ? ` · ${j.context_files.length} context file(s)` : ''}</div>
                 </label>`).join('') + `
-                <a class="job" href="/setup" style="border-style:dashed">
-                    <div class="t">+ Make your own job</div>
-                    <div class="d">Upload a CSV and plain-English instructions; the setup agent turns them into a job.</div>
-                </a>`;
+                <label class="job own-card" style="border-style:dashed">
+                    <input type="radio" name="job" value="custom">
+                    <div class="t">+ Your own job</div>
+                    <div class="d">Bring a spreadsheet and plain-English instructions; the agent drafts the job and runs it.</div>
+                    <div class="m" id="own-meta"></div>
+                </label>`;
+            $('own-meta').textContent = AutoData.config.get() ? 'last one saved in this browser' : '';
             $('jobs').querySelectorAll('input[name=job]').forEach(r => r.addEventListener('change', () => selectJob(r.value)));
             const wanted = new URLSearchParams(location.search).get('job');
-            const first = state.jobs.find(j => j.name === wanted) || state.jobs[0];
-            if (first) {
-                $('jobs').querySelector(`input[value="${CSS.escape(first.name)}"]`).checked = true;
-                selectJob(first.name);
+            selectJob(wanted === 'custom' || state.jobs.some(j => j.name === wanted) ? wanted : state.jobs[0].name);
+        }
+
+        function checkRadio(name) {
+            const r = $('jobs').querySelector(`input[value="${CSS.escape(name)}"]`);
+            if (r) r.checked = true;
+        }
+
+        function blockSteps(blocked, message) {
+            ['step-rows', 'step-fields'].forEach(id => $(id).classList.toggle('blocked', blocked));
+            if (blocked) {
+                state.defaults = null;
+                state.rows = []; state.fields = [];
+                $('rows-table').innerHTML = ''; $('fields').innerHTML = '';
+                $('rows-hint').textContent = message; $('rows-note').textContent = '';
+                $('rows-count').textContent = ''; $('fields-count').textContent = message;
+                refreshStart();
             }
         }
 
         async function selectJob(name) {
+            checkRadio(name);
+            const own = name === 'custom';
+            $('jobs').classList.toggle('own', own);
+            $('own-head').classList.toggle('show', own);
+            $('own-panel').classList.toggle('show', own);
+            if (own) return openOwn();
             state.job = state.jobs.find(j => j.name === name);
-            let res;
-            if (state.job.source === 'browser') res = await AutoData.api('/api/jobs/custom', { config: AutoData.config.get() });
-            else res = await fetch(`/api/jobs/${encodeURIComponent(name)}`);
-            const d = await res.json();
+            blockSteps(false);
+            const d = await (await fetch(`/api/jobs/${encodeURIComponent(name)}`)).json();
             if (d.error) { addNotice(d.error, 'error'); return; }
             state.defaults = d;
             resetRows();
             resetFields();
         }
+
+        async function openOwn() {
+            state.job = OWN;
+            const saved = AutoData.config.get();
+            if (!saved) { blockSteps(true, 'Draft your job in step 02 first.'); return; }
+            await useOwnJob(saved, 'Using the job you drafted last time (kept in this browser). Draft a new one above to replace it.');
+        }
+
+        async function useOwnJob(config, message) {
+            const d = await (await AutoData.api('/api/jobs/custom', { config })).json();
+            if (d.error) { blockSteps(true, 'Draft your job in step 02 first.'); addNotice(d.error, 'error'); return; }
+            blockSteps(false);
+            state.defaults = d;
+            resetRows();
+            resetFields();
+            const done = $('own-done');
+            done.hidden = false;
+            done.innerHTML = `<b>${esc(d.title)}</b>: ${d.rows.length} row${d.rows.length === 1 ? '' : 's'}, ${d.fields.length} fields to collect${d.has_answer_key ? ', with an answer key from your CSV' : ''}. ${esc(message)}
+                <details><summary>See the job the agent drafted</summary><pre id="own-config"></pre></details>`;
+            $('own-config').textContent = config;
+        }
+
+        $('own-back').addEventListener('click', () => selectJob(state.jobs[0].name));
+
+        // own job: files or pasted text, then the setup agent drafts the job
+        function wireDrop(dropId, inputId, textId, fileId) {
+            const drop = $(dropId), input = $(inputId);
+            const load = (file) => {
+                const reader = new FileReader();
+                reader.onload = (e) => { $(textId).value = e.target.result; $(fileId).textContent = file.name; drop.classList.add('has-file'); ownReady(); };
+                reader.readAsText(file);
+            };
+            drop.addEventListener('click', () => input.click());
+            drop.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.click(); } });
+            ['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add('dragover'); }));
+            ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove('dragover'); }));
+            drop.addEventListener('drop', (e) => { if (e.dataTransfer.files[0]) load(e.dataTransfer.files[0]); });
+            input.addEventListener('change', () => { if (input.files[0]) load(input.files[0]); });
+            $(textId).addEventListener('input', ownReady);
+        }
+        wireDrop('ins-drop', 'ins-input', 'ins-text', 'ins-file');
+        wireDrop('csv-drop', 'csv-input', 'csv-text', 'csv-file');
+
+        function ownReady() {
+            const ins = $('ins-text').value.trim(), csv = $('csv-text').value.trim();
+            const lines = csv ? csv.split('\n').filter(l => l.trim()).length : 0;
+            const model = $('model-select').value;
+            $('own-generate').disabled = !(ins && lines >= 2 && model) || state.drafting;
+            if (state.drafting) return;
+            $('own-status').textContent = !ins ? 'Add instructions.' : lines < 2 ? 'Add a CSV with a header row and at least one row.'
+                : !model ? 'Add a language model key in step 01.' : `${lines - 1} row${lines === 2 ? '' : 's'} · uses ${$('model-select').selectedOptions[0]?.text || 'the model in step 05'}.`;
+        }
+        $('model-select').addEventListener('change', ownReady);
+
+        $('own-generate').addEventListener('click', async () => {
+            state.drafting = true;
+            const btn = $('own-generate'), log = $('own-log');
+            btn.disabled = true; btn.textContent = 'Drafting…';
+            $('own-status').textContent = 'The setup agent is reading your files (about a minute)…';
+            log.innerHTML = ''; $('own-done').hidden = true;
+            const addLog = (line) => {
+                const el = document.createElement('div');
+                el.className = (String(line).match(/\[(\w+)\]/) || [])[1] || '';
+                el.textContent = line;
+                log.appendChild(el); log.scrollTop = log.scrollHeight;
+            };
+            try {
+                const res = await AutoData.api('/api/setup/generate', {
+                    instructions: $('ins-text').value, dataset: $('csv-text').value, extra: $('extra-text').value,
+                    start_row: 0, end_row: null, model: $('model-select').value });
+                if (!res.ok) throw new Error(`Server error (${res.status})`);
+                const r = await res.json();
+                (r.logs || []).forEach(addLog);
+                if (!r.success || !r.config) throw new Error(r.error || 'The setup agent could not draft a job');
+                if (!AutoData.config.set(r.config)) addLog('[WARN] This browser blocked local storage: the job will be lost on reload');
+                $('own-meta').textContent = 'last one saved in this browser';
+                await useOwnJob(r.config, 'Check the rows and fields below, then run it.');
+                $('own-status').textContent = 'Drafted.';
+                $('step-rows').scrollIntoView({ behavior: 'smooth', block: 'start' });
+            } catch (e) {
+                addLog('[ERROR] ' + e.message);
+                $('own-status').textContent = 'Drafting failed; see the log.';
+            } finally {
+                state.drafting = false;
+                btn.textContent = 'Draft the job';
+                ownReady();
+            }
+        });
 
         // ── 03 rows ─────────────────────────────────────────────────────────
         const columns = () => state.defaults.row_columns || Object.keys(state.defaults.rows[0] || { name: '' });
@@ -367,6 +534,7 @@
             $('start-btn').disabled = !ready;
             if (state.running) return;
             const hint = !$('model-select').value ? 'Add a language model key in step 01'
+                : !state.defaults ? (state.job === OWN ? 'Draft your job in step 02 first' : '')
                 : !state.fields.some(f => f.on) ? 'Pick at least one field' : '';
             const status = $('run-status');
             if (hint) { status.textContent = hint; status.dataset.hint = '1'; }

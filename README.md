@@ -33,9 +33,10 @@ The same agent runs everywhere: the web app, `python -m agents.run` for one job,
 - Claude Haiku 5.5 reached 84% at $0.0092 per person, about an eighth of the cost.
 - Full results are on the [overview page](https://auto-data-c2i.vercel.app). Every earlier run is logged in [`docs/research-log.md`](docs/research-log.md).
 
-**Try it online:** [auto-data-c2i.vercel.app/run](https://auto-data-c2i.vercel.app/run) runs either job, or one of your own.
-- Bring your own keys in step 01 of the Run page: a language model provider and a web search provider, e.g. Anthropic plus Serper. They stay in your browser and are sent only with your own requests.
+**Try it online:** [auto-data-c2i.vercel.app/try](https://auto-data-c2i.vercel.app/try) runs either job, or one of your own.
+- Bring your own keys in step 01: a language model provider and a web search provider, e.g. Anthropic plus Serper. They stay in your browser and are sent only with your own requests.
 - Pick a job, keep or change its rows (e.g. your list of colleges) and the fields to collect (tick the codebook fields you want, or add your own), and watch each row round by round.
+- Or pick *Your own job*: upload a CSV and plain-English instructions, and the setup agent drafts the job on the same page.
 - The demo runs up to 3 rows per run (1 college for the audit) and returns results as a download.
 - For everything else, run it yourself (below).
 
@@ -54,8 +55,7 @@ cp .env.example .env          # fill in the keys you need (see below)
 python app.py                 # http://localhost:8080
 ```
 
-- **`/run`**: pick a job, keep or edit its rows and fields, pick a model and *Start*. Each row streams round by round: the answers so far with their confidence, answer-key matches (faculty), the coding status and evidence flags (audit), and the pages read. Results land in `results/runs/<timestamp>_<job>/`.
-- **`/setup`** (*own job*): drop a CSV and plain-English instructions; the setup agent drafts a job (rows, fields, starting searches, answer key from the CSV) and saves it to `config/pipeline_config.py`. It then shows up on `/run` as *Your job*.
+- **`/try`** (*try the agent*): pick one of C2i's jobs, or *Your own job*: upload a CSV and plain-English instructions and the setup agent drafts the job (rows, fields to collect, starting searches, and an answer key from any filled-in values) on the same page. Then keep or edit the rows and fields, pick a model and *Start*. Each row streams round by round: the answers so far with their confidence, answer-key matches, the coding status and evidence flags (audit), and the pages read. Results land in `results/runs/<timestamp>_<job>/`. Your own job is kept in your browser and sent with each run.
 
 **Command line**
 
@@ -70,7 +70,7 @@ python -m agents.bench --task research --models claude-haiku-5-5 --limit 3    # 
 python -m agents.bench --task audit --models claude-haiku-5-5 --ids C001      # one college
 python -m agents.bench --task both --workers 6 --publish                      # the default 6 models; updates the site
 
-python -m unittest tests.test_harness tests.test_jobs                         # offline tests (fake model, no network)
+python -m unittest tests.test_harness tests.test_jobs tests.test_setup         # offline tests (fake model, no network)
 ```
 
 ### Environment variables
@@ -94,14 +94,14 @@ DEEPSEEK_API_KEY=...
 OPENAI_API_KEY=...
 ```
 
-The web app's model dropdowns only list models whose credentials are present. Keys entered in the *API keys* step of the Run or Setup page are stored in your browser and override `.env` for your requests.
+The web app's model dropdowns only list models whose credentials are present. Keys entered in the *API keys* step of `/try` are stored in your browser and override `.env` for your requests.
 
 ### Hosted demo (Vercel)
 
 `scripts/deploy_vercel.sh` deploys the web app as a bring-your-own-key demo (`VERCEL_PROJECT=<name>` to deploy your own copy; needs the Vercel CLI, logged in). It deploys an allow-listed copy of the app (the agent, the jobs and their data files) with `deploy/requirements-vercel.txt` (no boto3 or openpyxl) and `deploy/vercel.json`, never `.env`, and sets no server-side keys. On Vercel (`VERCEL=1`; force it locally with `AUTO_DATA_HOSTED=1`) the app runs in hosted mode:
 
 - only keys sent by the visitor's browser are used, never server environment variables or AWS roles; Bedrock needs a Bedrock API key;
-- a job made on `/setup` is kept in the visitor's browser and parsed as data (`parse_config_source`), never executed; jobs from the browser can't attach code (checks are only for built-in jobs);
+- *your own job* is kept in the visitor's browser and parsed as data (`parse_config_source`), never executed; jobs from the browser can't attach code (checks are only for built-in jobs);
 - runs are capped at 3 rows (1 college for the audit), and no round starts that would not finish within about 240 s (Vercel Hobby functions stop at 300 s);
 - results come back as JSON/CSV downloads instead of files under `results/`.
 
@@ -139,7 +139,7 @@ jobs/<name>/
 - **`jobs/faculty/`** reads its rows and answer key from `data/faculty/faculty_dataset_100.csv`.
 - **`jobs/college-audit/`** uses the C2i codebook (`data/college_audit/instructions.md`) as its instructions, and the fields, allowed values and colleges exported from the workbook (`python -m agents.audit.workbook` rewrites `fields.json` and `data/college_audit/colleges.csv` after the workbook changes). Its checks (`agents/audit/validate.py`) build the workbook row, check formats and allowed values, and require every quote and URL to match a page the agent opened.
 
-To make the agent better at a job, add Markdown to its `context/` folder (worked examples, notes on hard cases, glossaries); no code changes. To add a job, add a folder. A run can override a job's rows and fields: on the Run page, with `python -m agents.run --ids/--limit/--fields`, or with `load_job(name, rows=..., fields=...)`. Checks only look at the columns a run actually collects.
+To make the agent better at a job, add Markdown to its `context/` folder (worked examples, notes on hard cases, glossaries); no code changes. To add a job, add a folder. A run can override a job's rows and fields: on `/try`, with `python -m agents.run --ids/--limit/--fields`, or with `load_job(name, rows=..., fields=...)`. Checks only look at the columns a run actually collects.
 
 ### Comparing models
 
@@ -186,7 +186,7 @@ The two jobs were first built as separate programs, and both were removed once t
 ## Project layout
 
 ```
-app.py                     Flask web app: overview, Run page, own-job setup (routes in its docstring)
+app.py                     Flask web app: overview + the Try page (routes in its docstring)
 
 core/                      shared LLM access
   llm.py                   model registry (Bedrock, Claude, OpenAI-compatible), clients, per-request keys
@@ -202,7 +202,7 @@ agents/
   run.py                   python -m agents.run: one job, one model, from the command line
   bench/
     __main__.py            python -m agents.bench: the jobs with several models, scores, leaderboard, site snapshot
-  setup/                   "own job": CSV + instructions -> config/pipeline_config.py
+  setup/                   "your own job": CSV + instructions -> a job (returned as config text, never saved)
     setup_agent.py         the LLM drafts, code injects the data-bearing sections
     config.py              load that config, or parse a submitted one as data (never executed)
   audit/                   the college audit's code
@@ -217,12 +217,12 @@ data/
   faculty/                 faculty_dataset_100.csv: rows and answer key for the faculty job
   college_audit/           C2i codebook: instructions.md, workbook.xlsx, colleges.csv (exported)
 
-tests/                     offline tests: the loop (test_harness) and the job loader (test_jobs)
+tests/                     offline tests: the loop (test_harness), the job loader (test_jobs), own-job CSVs (test_setup)
 docs/research-log.md       dated history of every run (the site shows only the latest)
 NOTES.md                   design decisions for the harness and benchmark, with reasons
 scripts/deploy_vercel.sh   hosted demo deploy (allow-listed copy)
 deploy/                    hosted demo: requirements-vercel.txt (slim deps) + vercel.json
-templates/                 overview, run, setup pages
+templates/                 overview + try pages
 static/                    shared CSS + auto-data.js (API keys card, streamed runs, browser-side jobs)
   benchmark/latest.json    latest published benchmark, rendered by the overview page
 results/                   run outputs (git-ignored): runs/, benchmark/<timestamp>/
@@ -241,7 +241,7 @@ Each module's docstring lists its components and what they do.
 | `us.amazon.nova-micro-v1:0` | Bedrock | AWS | Cheapest; fine for extraction of short pages |
 | `us.amazon.nova-lite-v1:0` | Bedrock | AWS | Web app default |
 | `us.amazon.nova-pro-v1:0` | Bedrock | AWS | Stronger Nova tier |
-| `us.anthropic.claude-haiku-4-5-20251001-v1:0` | Bedrock | AWS | Recommended for the Setup page (writes clean configs) |
+| `us.anthropic.claude-haiku-4-5-20251001-v1:0` | Bedrock | AWS | Good at drafting *your own job* (clean configs) |
 | `us.anthropic.claude-sonnet-4-5-20250929-v1:0` | Bedrock | AWS | Marked *Legacy* by Bedrock: may refuse calls if unused for 30 days |
 | `deepseek.v3.2` | Bedrock | AWS | Open-weight; 81% in the benchmark at $0.013 per person |
 | `openai.gpt-oss-120b-1:0`, `openai.gpt-oss-20b-1:0` | Bedrock | AWS | OpenAI open-weight. 20b often stops after reasoning with no answer |
@@ -265,9 +265,9 @@ Everything goes through `core/llm.py`. Add a model by appending to `MODEL_CONFIG
 | Bedrock `ResourceNotFoundException: ... marked by provider as Legacy` | The model is being retired; pick an active one (Llama 3.3 70B and Bedrock Claude Sonnet 4.5 hit this) |
 | Many `fetch failed ... 403/405` | The site blocks automated page downloads (amherst.edu does); the agent falls back on search snippets |
 | A model scores near zero with blank answers | Look at `raw_reply` in its `runs/.../<row>.json`; some models (gpt-oss-20b) end with reasoning only |
-| No answer-key matches on the Run page | Only rows whose id is in the job's answer key are scored (for the faculty job, the name must match the CSV) |
+| No answer-key matches on `/try` | Only rows whose id is in the job's answer key are scored (for the faculty job, the name must match the CSV) |
 | Audit: many `[QA] … not found verbatim` | Pages may be PDFs (the fetcher skips them) or render text differently; review those rows, or try a stronger model |
-| Your own job doesn't show on `/run` | Locally, *Apply & Save* on `/setup` writes `config/pipeline_config.py`; on the hosted site it is kept in that browser |
+| Your own job is gone | It is kept in that browser's storage; a private window or cleared site data loses it. Draft it again, or save the drafted job text (*See the job the agent drafted*) |
 
 ---
 

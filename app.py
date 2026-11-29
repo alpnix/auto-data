@@ -1,31 +1,30 @@
 """
 Web app for the data agent. Run from the project root:  python app.py  ->  http://localhost:8080
 
-The agent is one loop (agents/harness/). The web app runs it on a job: a built-in job from
-jobs/<name>/ (faculty research, college audit), or your own job made on the Setup page. On the
-Run page you pick the job, keep or change its rows and fields, pick a model and watch it work.
+The agent is one loop (agents/harness/). The web app runs it on a job: one of C2i's jobs from
+jobs/<name>/ (faculty research, college audit), or your own: a CSV + instructions that the setup
+agent turns into a job on the same page. You keep or change the job's rows and fields, pick a
+model and watch it work.
 
 Pages
   /            overview.html   project overview and benchmark results
-  /run         run.html        pick a job, edit rows and fields, run the agent with live progress
-  /setup       setup.html      API keys; turn your own CSV + instructions into a job
-  /research    redirects to /run (old links)
+  /try         try.html        API keys, pick or draft a job, edit rows and fields, run with live progress
+  /run, /setup, /research      redirect to /try (old links; /setup opens "your own job")
 
 API
   GET  /api/models            models with credentials (request keys, or .env locally) + default
-  GET  /api/jobs              built-in jobs (+ the Setup job saved on this machine)
+  GET  /api/jobs              C2i's built-in jobs
   GET  /api/jobs/<name>       one job's default rows and fields
-  POST /api/jobs/custom       {config} -> the same for a Setup config kept in the browser
+  POST /api/jobs/custom       {config} -> the same for your own job (kept in the browser)
   POST /api/run               {job, model, rows?, fields?, config?} -> Server-Sent Events of one run
   POST /api/setup/generate    {instructions, dataset, extra, start_row, end_row, model} -> {success, config, logs}
-  POST /api/setup/apply       {config} -> write config/pipeline_config.py (local only)
 
 Keys: every API call may carry the visitor's own credentials in the X-Auto-Data-Keys header
 (base64 of a JSON object, names from core.llm.KEY_NAMES), entered on the site and stored only
 in their browser. They are used for that request and never stored. Locally, .env fills the gaps.
 
-Hosted mode (core.llm.HOSTED, i.e. on Vercel): only visitor keys are used; a submitted config is
-parsed as data, never executed; runs are capped (HOSTED_MAX_ROWS) and must finish inside
+Your own job lives in the browser (locally too) and is sent with each run as text; it is
+parsed as data, never executed. Hosted mode (core.llm.HOSTED, i.e. on Vercel): only visitor keys are used; runs are capped (HOSTED_MAX_ROWS) and must finish inside
 HOSTED_DEADLINE_S; results go back to the browser as downloads instead of being saved.
 """
 
@@ -36,6 +35,8 @@ import queue
 import threading
 import time
 
+from urllib.parse import quote
+
 from flask import Flask, Response, jsonify, redirect, render_template, request
 
 from agents.harness.jobs import default_fields, default_rows, job_from_config, job_from_spec, list_jobs, load_job
@@ -43,7 +44,7 @@ from agents.harness.loop import run_entity
 from agents.harness.runs import row_out, save_run
 from agents.harness.task import ROOT
 from agents.harness.tools import WebTools
-from agents.setup.config import load_config, parse_config_source
+from agents.setup.config import parse_config_source
 from agents.harness.evaluation import Evaluator
 from agents.setup.setup_agent import AgenticSetup
 from core.llm import DEFAULT_MODEL, HOSTED, KEY_NAMES, MODEL_CONFIGS, build_llm_client, get_available_models
@@ -95,19 +96,21 @@ def overview():
     return render_template("overview.html")
 
 
+@app.route("/try")
+def try_page():
+    return render_template("try.html")
+
+
 @app.route("/run")
-def run_page():
-    return render_template("run.html")
-
-
 @app.route("/research")
-def research_redirect():
-    return redirect("/run", code=301)
+def old_run_pages():
+    job = request.args.get("job")
+    return redirect("/try" + (f"?job={quote(job)}" if job else ""), code=301)
 
 
 @app.route("/setup")
-def setup_page():
-    return render_template("setup.html")
+def old_setup_page():
+    return redirect("/try?job=custom", code=301)
 
 
 # ── models and jobs ──────────────────────────────────────────────────────────
@@ -117,14 +120,6 @@ def list_models():
     return jsonify({"models": get_available_models(request_keys()), "default": DEFAULT_MODEL})
 
 
-def _local_setup_spec():
-    """The job saved by Setup on this machine (config/pipeline_config.py), if any."""
-    if HOSTED:
-        return None
-    config = load_config()
-    return job_from_config(config, name="custom") if config and getattr(config, "TARGET_ENTITIES", None) else None
-
-
 def _job_payload(name, title, summary, kind, rows, fields, extra=None):
     return {"name": name, "title": title, "summary": summary, "kind": kind,
             "rows": rows, "fields": fields, "max_rows": max_rows(kind), **(extra or {})}
@@ -132,14 +127,7 @@ def _job_payload(name, title, summary, kind, rows, fields, extra=None):
 
 @app.route("/api/jobs")
 def jobs_index():
-    jobs = [{**j, "max_rows": max_rows(j["kind"])} for j in list_jobs()]
-    spec = _local_setup_spec()
-    if spec:
-        jobs.append({"name": "custom", "title": f"Your job: {spec['title']}", "summary": spec["summary"],
-                     "kind": spec["kind"], "row_label": spec["row_label"], "rows": len(spec["rows_data"]),
-                     "has_answer_key": bool(spec["answer_key_data"]), "max_rows": max_rows(spec["kind"]),
-                     "source": "setup"})
-    return jsonify({"jobs": jobs})
+    return jsonify({"jobs": [{**j, "max_rows": max_rows(j["kind"])} for j in list_jobs()]})
 
 
 def _spec_defaults(spec):
@@ -153,11 +141,6 @@ def _spec_defaults(spec):
 
 @app.route("/api/jobs/<name>")
 def job_defaults(name):
-    if name == "custom":
-        spec = _local_setup_spec()
-        if not spec:
-            return jsonify({"error": "No Setup job on this machine yet: make one on the Setup page"}), 404
-        return jsonify(_spec_defaults(spec))
     info = next((j for j in list_jobs() if j["name"] == name), None)
     if not info:
         return jsonify({"error": f"Unknown job: {name}"}), 404
@@ -208,12 +191,9 @@ def build_task(body):
     rows, fields = _clean_rows(body.get("rows")), _clean_fields(body.get("fields"))
     rows = rows or None
     if name == "custom":
-        if body.get("config"):
-            spec = job_from_config(parse_config_source(str(body["config"])), name="custom")
-        else:
-            spec = _local_setup_spec()
-            if not spec:
-                raise ValueError("No Setup job found: make one on the Setup page first")
+        if not body.get("config"):
+            raise ValueError("Draft your own job in step 02 first")
+        spec = job_from_config(parse_config_source(str(body["config"])), name="custom")
         task = job_from_spec(spec, rows=rows, fields=fields)
     else:
         task = load_job(name, rows=rows, fields=fields)
@@ -380,17 +360,6 @@ def generate_config():
     ))
 
 
-@app.route("/api/setup/apply", methods=["POST"])
-def apply_config():
-    if HOSTED:
-        return jsonify({"success": False, "error": "The hosted site keeps your job in your browser, not on the server"}), 400
-    code = (request.json or {}).get("config", "")
-    if not code:
-        return jsonify({"success": False, "error": "No configuration provided"})
-    ok, message = AgenticSetup.write_config(code)
-    return jsonify({"success": ok, "message": message, "error": None if ok else message})
-
-
 if __name__ == "__main__":
-    print("auto-data → http://localhost:8080  (/run, /setup)")
+    print("auto-data → http://localhost:8080/try")
     app.run(host="0.0.0.0", port=8080, threaded=True)

@@ -13,8 +13,6 @@ results/
 data/vectordb/
 data/vectordb-server.log
 
-# Your own job, written by the Setup page (python app.py -> /setup)
-config/pipeline_config.py
 
 # Editors / OS
 .vscode/
