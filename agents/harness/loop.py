@@ -223,20 +223,24 @@ def run_entity(task: Task, entity: Dict, client, model: str, tools: WebTools,
         merge(answers, confidence, parsed.get("answers") or {}, parsed.get("confidence") or {}, keys)
         nxt = parsed.get("next") or {}
         low = sorted(f.key for f in task.fields if f.required and confidence.get(f.key, 0.0) < CONFIDENT)
+        cost = cost_so_far()
+        flags = []
+        if task.evidence_flags:
+            flags = task.evidence_flags({k: answers.get(k, "") for k in keys}, pages)
+        # The merged state after each round is kept so a lower stop threshold can be replayed offline.
         rounds_log.append({"round": round_no, "searched": round_queries,
                            "opened": list(new_pages), "low_confidence": low, "reply_ok": bool(parsed),
+                           "answers": dict(answers), "confidence": dict(confidence),
+                           "evidence_flags": len(flags), "pages_total": len(pages),
+                           "cost_usd": cost, "seconds": round(time.time() - started, 1),
                            "raw_reply": (raw or "")[:2000]})
         log(f"    round {round_no}: {len(hits)} hits, {len(new_pages)} pages, {len(low)} fields below {CONFIDENT}")
-        cost = cost_so_far()
         if on_round:
             on_round({"round": round_no, "max_rounds": b.max_rounds, "searched": round_queries,
                       "opened": list(new_pages), "low_confidence": low, "reply_ok": bool(parsed),
                       "answers": dict(answers), "confidence": dict(confidence), "cost_usd": cost})
 
         # 5. stop?
-        flags = []
-        if task.evidence_flags:
-            flags = task.evidence_flags({k: answers.get(k, "") for k in keys}, pages)
         if _is_settled(task, answers, confidence, round_no) and not flags:
             stop_reason = "confident"
             break

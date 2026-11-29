@@ -29,6 +29,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
+import agents.harness.loop as harness_loop
 from agents.harness.loop import run_entity
 from agents.harness.jobs import load_job
 from agents.harness.task import ROOT, is_missing
@@ -117,7 +118,7 @@ def _fmt(v, kind=""):
 
 def leaderboard(summaries: list, meta: dict) -> str:
     out = [f"# Model benchmark · {meta['started']}", "",
-           f"Pilot sample: {meta['sample']}. One run per model; not statistically meaningful.", ""]
+           f"Pilot sample: {meta['sample']}. Stop threshold: confidence ≥ {meta.get('confident', 0.8)}. One run per model; not statistically meaningful.", ""]
     research = [s for s in summaries if s["task"] == "research"]
     if research:
         out += ["## Research (scored against the CSV's known answers)", "",
@@ -151,7 +152,10 @@ def main():
     ap.add_argument("--update", action="store_true",
                     help="with --publish: replace only the (task, model) rows re-run here, keep the rest of the snapshot")
     ap.add_argument("--publish", action="store_true", help=f"also write {SNAPSHOT.relative_to(ROOT)} for the /benchmark page")
+    ap.add_argument("--confident", type=float, default=harness_loop.CONFIDENT,
+                    help="stop once every required field is at least this confident (default %(default)s)")
     args = ap.parse_args()
+    harness_loop.CONFIDENT = args.confident
 
     models = [m.strip() for m in args.models.split(",") if m.strip()]
     unknown = [m for m in models if m not in MODEL_CONFIGS]
@@ -166,7 +170,7 @@ def main():
     started = datetime.now()
     out = args.out or ROOT / "results" / "benchmark" / started.strftime("%Y%m%d_%H%M%S")
     tools = WebTools()
-    meta = {"started": started.strftime("%Y-%m-%d %H:%M"), "models": models,
+    meta = {"started": started.strftime("%Y-%m-%d %H:%M"), "models": models, "confident": args.confident,
             "sample": "; ".join(f"{t.name}: {len(t.entities)} {'faculty' if t.name == 'research' else 'college(s)'}"
                                 for t in tasks)}
     print(f"Benchmark -> {out}\n{meta['sample']} × {len(models)} models")
