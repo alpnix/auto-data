@@ -2,7 +2,8 @@
 
    Keys     the visitor's API keys, kept only in this browser (localStorage) and sent with
             each API call in the X-Auto-Data-Keys header (base64 JSON). The server uses them
-            for that request and never stores them. Edited in the "keys" dialog in the nav.
+            for that request and never stores them. Entered in the API keys card on /setup
+            (keysPanel): one dropdown per need (language model, web search) picks the provider.
    Config   on the hosted site, the config generated on /setup is kept here as well and sent
             with research runs (the server's disk is read-only and shared by all visitors).
    stream   POST + Server-Sent Events reader (EventSource can't POST or send headers).
@@ -14,19 +15,29 @@
     const REPO = 'https://github.com/alpnix/c2i-data-collection';
     const flags = window.AUTO_DATA || {};
 
-    const KEY_GROUPS = [
-        { title: 'Model (one is enough)', keys: [
-            ['ANTHROPIC_API_KEY', 'Anthropic API key', 'sk-ant-…'],
-            ['OPENAI_API_KEY', 'OpenAI API key', 'sk-…'],
-            ['DEEPSEEK_API_KEY', 'DeepSeek API key', 'sk-…'],
-            ['AWS_BEARER_TOKEN_BEDROCK', 'Amazon Bedrock API key', 'Bedrock API key'],
-            ['AWS_REGION', 'Bedrock region', 'us-east-1'],
-        ]},
-        { title: 'Web search (needed for research runs)', keys: [
-            ['SERPER_API_KEY', 'Serper API key', 'serper.dev key'],
-            ['GOOGLE_CUSTOM_SEARCH_KEY', 'Google Custom Search key', 'optional fallback'],
-            ['GOOGLE_CSE_ID', 'Google CSE id', 'optional fallback'],
-        ]},
+    // What a run needs, and the providers that can supply it. Each provider lists its fields as
+    // [key name (must be in core/llm.py KEY_NAMES), label, placeholder, visible?].
+    const NEEDS = [
+        { id: 'llm', title: 'Language model', hint: 'Writes the config and extracts the data. One provider is enough.',
+          providers: [
+            { id: 'anthropic', label: 'Anthropic (Claude)', get: 'https://console.anthropic.com/settings/keys',
+              fields: [['ANTHROPIC_API_KEY', 'Anthropic API key', 'sk-ant-…']] },
+            { id: 'openai', label: 'OpenAI', get: 'https://platform.openai.com/api-keys',
+              fields: [['OPENAI_API_KEY', 'OpenAI API key', 'sk-…']] },
+            { id: 'deepseek', label: 'DeepSeek', get: 'https://platform.deepseek.com/api_keys',
+              fields: [['DEEPSEEK_API_KEY', 'DeepSeek API key', 'sk-…']] },
+            { id: 'bedrock', label: 'Amazon Bedrock', get: 'https://docs.aws.amazon.com/bedrock/latest/userguide/api-keys.html',
+              fields: [['AWS_BEARER_TOKEN_BEDROCK', 'Bedrock API key', 'Bedrock API key'],
+                       ['AWS_REGION', 'Region', 'us-east-1', true]] },
+          ] },
+        { id: 'search', title: 'Web search', hint: 'Finds the pages the agent reads during research runs.',
+          providers: [
+            { id: 'serper', label: 'Serper (Google results)', get: 'https://serper.dev/api-key',
+              fields: [['SERPER_API_KEY', 'Serper API key', 'serper.dev key']] },
+            { id: 'google', label: 'Google Custom Search', get: 'https://developers.google.com/custom-search/v1/introduction',
+              fields: [['GOOGLE_CUSTOM_SEARCH_KEY', 'Google API key', 'API key'],
+                       ['GOOGLE_CSE_ID', 'Search engine ID', 'cx id', true]] },
+          ] },
     ];
 
     function read(name) {
@@ -134,105 +145,106 @@
         setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
 
-    // ── keys dialog ──────────────────────────────────────────────────────────
+    // ── API keys card (rendered into #keys on /setup) ─────────────────────────
 
-    function buildDialog() {
-        const dlg = document.createElement('dialog');
-        dlg.className = 'keys-dialog';
-        dlg.setAttribute('aria-labelledby', 'keys-title');
-        const where = flags.hosted
+    /* Fill `root` with one row per need: a provider dropdown plus that provider's key fields.
+       Typing saves to this browser (keys.set), which fires `autodata:keys` so model lists reload.
+       Switching provider keeps the other provider's saved key, so several can be stored. */
+    function keysPanel(root) {
+        if (!root) return;
+        const saved = () => keys.get();
+        const hasKey = (p) => !!saved()[p.fields[0][0]];
+        const note = flags.hosted
             ? 'This hosted demo uses <b>only</b> the keys you enter here.'
-            : 'Running locally: any field left blank falls back to your <code>.env</code>.';
-        dlg.innerHTML = `
-            <form method="dialog" class="keys-form">
-                <div class="keys-head">
-                    <h2 id="keys-title">Your API keys</h2>
-                    <button type="button" class="keys-x" aria-label="Close" data-close>&times;</button>
-                </div>
-                <p class="keys-note">${where} Keys stay in this browser's storage and are sent only with
-                    your own requests. The server uses them for that request and never saves them. Prefer
-                    keys with low spending limits. You can also <a href="${REPO}#readme" target="_blank" rel="noopener">run it yourself</a>
-                    with a <code>.env</code> file.</p>
-                ${KEY_GROUPS.map(g => `
-                    <fieldset>
-                        <legend>${g.title}</legend>
-                        ${g.keys.map(([name, label, ph]) => `
-                            <label class="keys-row">
-                                <span>${label}</span>
-                                <input type="${name === 'AWS_REGION' || name === 'GOOGLE_CSE_ID' ? 'text' : 'password'}"
-                                       name="${name}" placeholder="${ph}" autocomplete="off" spellcheck="false">
-                            </label>`).join('')}
-                    </fieldset>`).join('')}
-                <div class="keys-actions">
-                    <button type="submit" value="save">Save in this browser</button>
-                    <button type="button" class="secondary" data-clear>Clear all</button>
-                    <span class="keys-status" aria-live="polite"></span>
-                </div>
-            </form>`;
-        document.body.appendChild(dlg);
+            : 'Running locally: leave these blank to use the keys in your <code>.env</code>.';
+        root.innerHTML = `
+            <p class="keys-note">${note} Keys stay in this browser and are sent only with your own
+                requests; the server uses them for that request and never saves them. Prefer keys with
+                low spending limits.</p>
+            ${NEEDS.map(n => `
+                <div class="key-need" data-need="${n.id}">
+                    <div class="key-need-head"><span class="key-need-title">${n.title}</span><span class="key-need-hint">${n.hint}</span></div>
+                    <div class="key-need-row">
+                        <select aria-label="${n.title} provider">
+                            ${n.providers.map(p => `<option value="${p.id}">${p.label}</option>`).join('')}
+                        </select>
+                        <div class="key-fields"></div>
+                    </div>
+                </div>`).join('')}
+            <div class="keys-foot">
+                <span class="keys-saved" aria-live="polite"></span>
+                <button type="button" class="secondary" data-clear>Clear keys</button>
+            </div>`;
 
-        const form = dlg.querySelector('form');
-        const fill = () => {
-            const k = keys.get();
-            form.querySelectorAll('input').forEach(i => { i.value = k[i.name] || ''; });
+        const savedLabel = root.querySelector('.keys-saved');
+        const refreshSaved = () => {
+            const names = NEEDS.flatMap(n => n.providers.filter(hasKey).map(p => p.label.replace(/ \(.*\)$/, '')));
+            savedLabel.textContent = names.length ? `Saved in this browser: ${names.join(', ')}`
+                : (flags.hosted ? 'No keys saved yet' : 'No keys saved: using .env');
+            root.querySelectorAll('.key-need select').forEach(sel => {
+                const need = NEEDS.find(n => n.id === sel.closest('.key-need').dataset.need);
+                [...sel.options].forEach((o, i) => {
+                    o.textContent = need.providers[i].label + (hasKey(need.providers[i]) ? '  ✓' : '');
+                });
+            });
         };
-        dlg.addEventListener('close', () => {
-            if (dlg.returnValue !== 'save') return;
-            const values = {};
-            form.querySelectorAll('input').forEach(i => { values[i.name] = i.value; });
-            keys.set(values);
+
+        let timer = null;
+        const save = () => {
+            const all = saved();
+            root.querySelectorAll('.key-fields input').forEach(i => { all[i.name] = i.value; });
+            keys.set(all);  // drops blanks, fires autodata:keys
+            refreshSaved();
+        };
+        const renderFields = (needEl, provider) => {
+            const box = needEl.querySelector('.key-fields');
+            box.innerHTML = provider.fields.map(([name, label, ph, visible]) => `
+                <input type="${visible ? 'text' : 'password'}" name="${name}" placeholder="${ph}"
+                       aria-label="${label}" autocomplete="off" spellcheck="false"
+                       class="${visible ? 'short' : ''}">`).join('')
+                + `<a class="key-get" href="${provider.get}" target="_blank" rel="noopener">Get a key</a>`;
+            const values = saved();
+            box.querySelectorAll('input').forEach(i => {
+                i.value = values[i.name] || '';
+                i.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(save, 400); });
+                i.addEventListener('change', () => { clearTimeout(timer); save(); });
+            });
+        };
+
+        root.querySelectorAll('.key-need').forEach(needEl => {
+            const need = NEEDS.find(n => n.id === needEl.dataset.need);
+            const sel = needEl.querySelector('select');
+            sel.value = (need.providers.find(hasKey) || need.providers[0]).id;
+            renderFields(needEl, need.providers.find(p => p.id === sel.value));
+            sel.addEventListener('change', () => {
+                clearTimeout(timer);
+                save();  // keep what was typed for the previous provider
+                renderFields(needEl, need.providers.find(p => p.id === sel.value));
+            });
         });
-        dlg.querySelector('[data-close]').addEventListener('click', () => dlg.close('cancel'));
-        dlg.querySelector('[data-clear]').addEventListener('click', () => {
-            form.querySelectorAll('input').forEach(i => { i.value = ''; });
+        root.querySelector('[data-clear]').addEventListener('click', () => {
+            clearTimeout(timer);
+            root.querySelectorAll('.key-fields input').forEach(i => { i.value = ''; });
             keys.set({});
-            dlg.querySelector('.keys-status').textContent = 'Cleared';
+            refreshSaved();
         });
-        dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close('cancel'); });
-        return {
-            open() {
-                fill();
-                dlg.returnValue = '';  // Esc keeps the previous returnValue; never let it mean "save"
-                dlg.querySelector('.keys-status').textContent = '';
-                dlg.showModal();
-            },
-        };
+        refreshSaved();
     }
 
     function mount() {
-        const dialog = buildDialog();
-        const links = document.querySelector('.nav-links');
-        if (links) {
-            const li = document.createElement('li');
-            li.innerHTML = '<a href="#keys" class="keys-link">keys<span class="keys-count"></span></a>';
-            links.appendChild(li);
-            const label = li.querySelector('.keys-count');
-            const refresh = () => {
-                const n = keys.count();
-                label.textContent = n ? ` · ${n}` : '';
-                li.querySelector('a').classList.toggle('needs-keys', !!flags.hosted && !n);
-            };
-            refresh();
-            document.addEventListener('autodata:keys', refresh);
-            li.querySelector('a').addEventListener('click', (e) => { e.preventDefault(); dialog.open(); });
-        }
-        if (location.hash === '#keys') dialog.open();
-        if (flags.hosted) {
-            const bar = document.createElement('div');
-            bar.className = 'hosted-bar';
-            bar.innerHTML = `<div class="inner">Hosted demo: bring your own keys
-                (<a href="#keys" data-open-keys>add keys</a>), runs are limited to ${flags.maxEntities} entities,
-                and the vector store is local-only. For the full version,
-                <a href="${REPO}#readme" target="_blank" rel="noopener">run it from GitHub</a>.</div>`;
-            const nav = document.querySelector('.site-nav');
-            if (nav) nav.after(bar);
-            bar.querySelector('[data-open-keys]').addEventListener('click', (e) => { e.preventDefault(); dialog.open(); });
-        }
-        AutoData.openKeys = dialog.open;
+        if (!flags.hosted) return;
+        const bar = document.createElement('div');
+        bar.className = 'hosted-bar';
+        bar.innerHTML = `<div class="inner">Hosted demo: bring your own API keys
+            (<a href="/setup#keys">add them in Setup</a>), runs are limited to ${flags.maxEntities} entities,
+            and the vector store is local-only. For the full version,
+            <a href="${REPO}#readme" target="_blank" rel="noopener">run it from GitHub</a>.</div>`;
+        const nav = document.querySelector('.site-nav');
+        if (nav) nav.after(bar);
     }
 
     const AutoData = { hosted: !!flags.hosted, maxEntities: flags.maxEntities || null,
-                       keys, config, headers, api, stream, download, esc, safeUrl, openKeys: () => {} };
+                       keys, config, headers, api, stream, download, esc, safeUrl, keysPanel };
     window.AutoData = AutoData;
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount);
     else mount();

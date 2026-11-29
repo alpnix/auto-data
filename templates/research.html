@@ -169,6 +169,7 @@
         .notices:empty { display: none; }
         .notice { font-size: 14px; color: var(--text-2); background: var(--accent-tint); border-left: 3px solid var(--accent); border-radius: 0 6px 6px 0; padding: 8px 12px; }
         .notice.error { background: rgba(184, 50, 42, 0.07); border-left-color: var(--bad); }
+        .notice a { color: var(--accent-ink); border-bottom: 1px solid rgba(15, 118, 110, 0.35); white-space: nowrap; }
         .config-info a { color: var(--accent-ink); border-bottom: 1px solid rgba(15, 118, 110, 0.35); }
 
         .empty-state, .loading { grid-column: 1 / -1; text-align: center; color: var(--muted); padding: 48px 20px; font-size: 15px; }
@@ -300,10 +301,14 @@
                 const select = document.getElementById('model-select');
                 select.innerHTML = '';
                 if (!data.models || data.models.length === 0) {
-                    select.innerHTML = '<option value="">No models: add a key</option>';
+                    select.innerHTML = '<option value="">No models: add a key in Setup</option>';
                     select.disabled = true;
+                    if (!document.querySelector('#notices .needs-keys')) {
+                        addNotice('No language model is available yet.', 'error needs-keys', KEYS_LINK);
+                    }
                     return;
                 }
+                document.querySelectorAll('#notices .needs-keys').forEach(n => n.remove());
                 data.models.forEach(m => {
                     const opt = document.createElement('option');
                     opt.value = m.id;
@@ -533,12 +538,18 @@
             resultsDiv.classList.add('show');
         }
 
-        function addNotice(message, kind = '') {
+        function addNotice(message, kind = '', link = null) {
             const el = document.createElement('div');
             el.className = `notice ${kind}`;
             el.textContent = message;
+            if (link) {
+                const a = Object.assign(document.createElement('a'), { href: link.href, textContent: link.text });
+                el.append(' ', a);
+            }
             document.getElementById('notices').appendChild(el);
         }
+
+        const KEYS_LINK = { href: '/setup#keys', text: 'Add your API keys in Setup →' };
 
         function setRunning(running) {
             isRunning = running;
@@ -648,8 +659,9 @@
             const modelSelect = document.getElementById('model-select');
             const selectedModel = modelSelect.value;
             if (!selectedModel) {
-                addNotice('Add an API key for a model first (keys, top right).', 'error');
-                AutoData.openKeys();
+                if (!document.querySelector('#notices .needs-keys')) {
+                    addNotice('Add an API key for a language model first.', 'error needs-keys', KEYS_LINK);
+                }
                 return;
             }
 
