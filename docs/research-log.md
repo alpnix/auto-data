@@ -309,3 +309,67 @@ Correct fields out of 177, at each step:
 - What date the key describes.
 
 **Decision (2026-11-29):** the stop threshold is now 0.9 in code, and the rescored 0.9 run is the basis for the site's accuracy and cost figures. The overview's graphs and write-up will be updated from it in a later pass (NOTES.md #24).
+
+## 2026-11-29 · Six-model benchmark with the current settings (published)
+
+- **Setup:** the same 6 models, 20 faculty and colleges C001–C003, `--workers 6`, with:
+  - a stop threshold of 0.9;
+  - Department 1 and 2 scored as a pair;
+  - the corrected answer key.
+- **Cost and output:** $5.95 and no errors. Raw output is in `results/benchmark/20261129_023619_v3/`.
+- **Published:** this run is now on the overview page, including the new Fig 4 (confidence vs. accuracy).
+
+### Research: 20 faculty, 177 scored fields per model
+
+| Model | Correct | Wrong | Blank | Cost / person | Time / person | Rounds |
+|---|---|---|---|---|---|---|
+| Claude Opus 5.5 | 153 (86%) | 3 | 21 | $0.073 | 12.5 s | 2.2 |
+| Claude Sonnet 5.5 | 150 (85%) | 2 | 25 | $0.025 | 8.3 s | 1.2 |
+| DeepSeek V3.2 | 147 (83%) | 16 | 14 | $0.014 | 18.8 s | 2.5 |
+| Claude Haiku 5.5 | 146 (82%) | 10 | 21 | $0.0088 | 17.1 s | 2.75 |
+| Nova Pro | 140 (79%) | 19 | 18 | $0.0099 | 8.4 s | 1.45 |
+| gpt-oss-120b | 101 (57%) | 9 | 67 | $0.0045 | 8.3 s | 1.15 |
+
+### Three runs of the same comparison, all scored by today's rules
+
+Correct fields out of 177:
+
+| Model | 0.8 run (Nov 28) | 0.9 run (Nov 28) | This run | Spread |
+|---|---|---|---|---|
+| Claude Opus 5.5 | 158 | 161 | 153 | 8 |
+| Claude Haiku 5.5 | 154 | 157 | 146 | 11 |
+| Claude Sonnet 5.5 | 149 | 145 | 150 | 5 |
+| DeepSeek V3.2 | 146 | 146 | 147 | 1 |
+| Nova Pro | 136 | 133 | 140 | 7 |
+| gpt-oss-120b | 128 | 132 | 101 | 31 |
+
+- **The order of the top four (Opus, Sonnet, DeepSeek, Haiku) changes from run to run.** Only "Claude and DeepSeek above Nova Pro, then gpt-oss" holds every time.
+- **gpt-oss-120b is erratic.**
+  - In this run it averaged 1.15 rounds and returned 3 of 20 rows almost entirely blank, with 1 unparseable reply.
+  - Same model and same settings as the 132-field run.
+- **Haiku 5.5's 10 wrong answers include 3 right values with notes written into the cell,** e.g. "Henan Normal University (B.A., Public Policy and Administration, 2009, per Amherst profile snippet)".
+  - These stay wrong: the cell isn't usable as data.
+  - Haiku also called Deborah Gewertz "Emeritus". Every other model, in all three runs, said Full, so this is Haiku's error, not the key's.
+
+### Calibration in this run (Fig 4)
+
+| Model | Below 0.8 | 0.8–0.89 | 0.9–0.99 | 1.0 |
+|---|---|---|---|---|
+| Claude Opus 5.5 | 9/32 | 39/39 | 75/76 | 30/30 |
+| Claude Haiku 5.5 | 17/45 | 42/43 | 87/89 | – |
+| Claude Sonnet 5.5 | 19/45 | 43/44 | 77/77 | 11/11 |
+| DeepSeek V3.2 | 23/40 | – | – | 124/137 |
+| Nova Pro | 20/38 | – | – | 120/139 |
+| gpt-oss-120b | 9/77 | 2/4 | 18/20 | 72/76 |
+
+- This matches the earlier two runs:
+  - Claude's answers at 0.8 or above are right 98–99% of the time.
+  - DeepSeek and Nova Pro report only 1.0 or something below 0.8.
+- 114 of 120 research rows stopped because the model asked for nothing more.
+
+### Audit: Davidson, Wake Forest, UNC Chapel Hill
+
+- All 18 rows ended as "Needs review", as before.
+- **Cost per college:** gpt-oss $0.030, Haiku $0.041, Nova Pro $0.044, DeepSeek $0.053, Sonnet $0.31, Opus $0.61.
+- Opus hit the $0.50 cap on all 3 colleges again.
+
