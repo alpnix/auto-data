@@ -8,7 +8,7 @@ Each round:
   3. the model replies with one JSON object: answers, a confidence per field, and next steps
      {"answers": {...}, "confidence": {...}, "next": {"queries": [...], "urls": [...]}}
   4. merge (a field keeps its most confident value; "not found" never replaces a real value)
-  5. stop when every required field is settled (confidence ≥ 0.8; a "not found" answer only from
+  5. stop when every required field is settled (confidence ≥ 0.9; a "not found" answer only from
      round 2 on; audit: every quote/URL checks out against fetched pages), or when the rounds,
      pages or cost budget runs out, or when the model asks for nothing new, or (web app) when
      another round would not finish before the caller's deadline.
@@ -27,7 +27,7 @@ from agents.harness.task import Task, is_missing
 from agents.harness.tools import WebTools
 from core.llm import estimate_cost
 
-CONFIDENT = 0.8
+CONFIDENT = 0.9   # 2026-11-29: was 0.8; the two gave the same results (docs/research-log.md)
 
 PROTOCOL = """
 

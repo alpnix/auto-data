@@ -116,7 +116,7 @@ Code does all the searching and page fetching, so every model gets identical too
 2. Open the requested pages plus the top results, keeping up to 20,000 characters each. Results are cached, so every model sees the same page.
 3. Send the model the fields, its best answers so far and this round's pages. It replies with JSON: `answers`, a `confidence` per field (0 to 1), and `next` searches and URLs.
 4. Merge: each field keeps its most confident value, and a "not found" never replaces a value found earlier.
-5. Stop when every required field is at least 0.8 confident (for the audit, every quote and URL must also check out against fetched pages), or when the budget runs out. A "not found" answer only counts from round 2 on.
+5. Stop when every required field is at least 0.9 confident (for the audit, every quote and URL must also check out against fetched pages), or when the budget runs out. A "not found" answer only counts from round 2 on.
 
 **Budgets** (per row, set in each job's `job.json`):
 - **Research:** 3 rounds, 10 pages.
