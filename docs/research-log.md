@@ -165,3 +165,147 @@ The research job used to run a fixed retrieval (RAG) pipeline: search, scrape, s
 - **It holds at a larger sample:** on 20 faculty the agent scored 84% (148/177) with Haiku (six-model comparison above).
 - **Why retrieval didn't help:** the pipeline stored each page as one chunk of at most 5,000 characters, so retrieval picked which pages the model saw, not which passages. Re-fetching every page the agents opened showed that only ~1% of wrong research answers could be blamed on page truncation, so there was little for retrieval to fix.
 - **Caveats:** one run each, four days apart (search results change between runs), and 27 fields. In the pilot, re-running one professor changed 2 of 9 answers, so a 6-field gap is larger than that noise but isn't a formal test.
+
+## 2026-11-29 · What the scores hide (analysis of the two six-model runs, no new spend)
+
+A closer look at the 240 research runs from the 0.8 and 0.9 runs above (6 models × 20 faculty × 2 runs): what confidence means, and which "wrong" answers are really the models failing.
+
+### Confidence vs. accuracy
+
+- **The stop threshold almost never decides anything.**
+  - Only 9 of 240 runs finished with every field at 0.9 or above; 70 finished with 5 or more fields below 0.9.
+  - 218 of 240 ended because the model asked for no more searches (`nothing_left`).
+  - That's why raising the bar to 0.9, or 0.95, changes nothing: the threshold only matters once the loop enforces it.
+- **How well stated confidence predicts a correct answer depends on the model.** Accuracy of the final answer at each confidence level:
+
+| Model | Below 0.8 | 0.8–0.89 | 0.9–0.99 | 1.0 |
+|---|---|---|---|---|
+| Claude Opus 5.5 | 46% | 90% | 99% | 100% |
+| Claude Haiku 5.5 | 52% | 93% | 98% | 100% |
+| Claude Sonnet 5.5 | 37% | 88% | 99% | 100% |
+| gpt-oss-120b | 29% | 75% | 88% | 96% |
+| DeepSeek V3.2 | 54% | – | – | 87% |
+| Nova Pro | 43% | – | – | 83% |
+
+- **Claude:** confidence is well calibrated. Answers at 0.9 or above are right about 99% of the time.
+- **gpt-oss:** graded and in the right order, but less accurate at each level.
+- **DeepSeek and Nova Pro:** they only ever say 1.0 or something below 0.8, and their 1.0s are wrong 13–17% of the time. For them confidence works as a yes/no flag, not a dial.
+- **Where the room is:** answers below 0.8 are right only about 45% of the time. Those are the fields where more research should pay off, but the model chooses to stop. The next experiment should make the loop push on them; a higher threshold won't.
+- **Cost of enforcing 0.9:** research is capped at 3 rounds per person, so the worst case adds at most one or two rounds:
+  - Haiku: +$0.001 per person, since it already uses 2.7 rounds.
+  - Opus: +$0.018.
+  - Sonnet: +$0.035, more than doubling its cost.
+
+### Email: Sonnet is the strictest rule-follower, not the weakest model
+
+- Email scores in the 0.8 run: Opus 13/20, Haiku 14/20, DeepSeek 14/20, Nova Pro 11/20, **Sonnet 3/20**, gpt-oss 4/20.
+- **Every email in the answer key is the profile-URL ending plus `@amherst.edu`.** For example, `.../facstaff/fgcouvares` gives `fgcouvares@amherst.edu`. This holds for all 20 people.
+- **Amherst's profile pages refuse our page fetcher (HTTP 405),** so the models almost never read a page that shows an address.
+- **Haiku, Opus and DeepSeek appear to build the address from the URL pattern:**
+  - Haiku usually rates these 0.8–0.9 and Opus 0.4–0.95, which looks like inference rather than reading.
+  - DeepSeek rates them 1.0, which is overconfident.
+- **Sonnet and gpt-oss refuse to.**
+  - The instructions say to write "Not available" for anything the sources don't state, and Sonnet applies that literally.
+  - Sonnet got exactly the 3 people every model got right, presumably the ones whose address appeared in a search result.
+  - For the other 17 it answered "Not available" at 0.0 confidence.
+- **Opus vs. Haiku (13 vs. 14) is inconsistency, not skill.** Opus inferred some addresses and not others.
+- **Caveat:** search snippets aren't saved, so which emails were inferred is strong circumstantial evidence, not proof.
+- **Decision:** leave the email rule as it is. How strictly a model reads "only what the sources state" is itself worth measuring.
+
+### Rank: mostly vocabulary, plus a possibly out-of-date answer key
+
+67 of the 240 rank answers were scored wrong:
+
+| Cause | Misses | Models |
+|---|---|---|
+| Wrote "Professor" where the key says "Full" | 41 | Nova Pro 18, DeepSeek 15, gpt-oss 8; **no Claude model** |
+| Jerome Himmelstein: "Emeritus" vs. the key's "Full" | 7 | 6 of 6 models |
+| Truly wrong | 15 | mixed |
+| Blank | 3 | |
+
+- **"Professor" is an instruction-following failure, not a scoring bug.** The field description lists the allowed values (Assistant, Associate, Full, Emeritus, Lecturer); the Claude models used them and the other three didn't. The fix is to make rank a coded field whose allowed values are enforced, not to loosen the scoring.
+- **Kiara Vigil:** all three Claude models say "Full" where the key says "Associate". When every strong model disagrees with the key, the key may be out of date. See the checks below.
+
+### Departments: mostly the answer key's conventions
+
+Department 2 misses in the 0.8 run (17 scored per model), split into misses caused by the conventions below and genuine failures. Fong is left out of both because it's unclear what the right answer is:
+
+| Model | Misses | Caused by the key's conventions | Real failures |
+|---|---|---|---|
+| Opus 5.5 | 6 | 5 | 0 |
+| Sonnet 5.5 | 7 | 6 | 0 |
+| Haiku 5.5 | 7 | 4 | 2, several departments in one field |
+| DeepSeek V3.2 | 8 | 5 | 2 |
+| Nova Pro | 7 | 3 | 3, blanks that other models found |
+| gpt-oss-120b | 10 | 3 | about 6, blanks or departments crammed into Department 1 |
+
+- **Order isn't defined.** Every model, in both runs, listed Francis Couvares as History / American Studies; the key has American Studies / History.
+- **The key splits a combined department into disciplines.** Amherst's department is "Anthropology and Sociology". The key codes Gewertz and Nguyen as Anthropology / Sociology and Himmelstein as Sociology / Anthropology. Models report the real department name and leave Department 2 blank.
+- **It's not defined which affiliations count.** All 6 models give Pawan Dhingra's Department 2 as Anthropology and Sociology (Haiku adds "contributing faculty"); the key says Education Studies.
+- **Vanessa Fong** is genuinely unclear; every model answered differently.
+- **So for the Claude models, Department 2 is almost entirely the key's conventions;** Nova Pro and gpt-oss genuinely fail on it.
+
+### Scoring change: Department 1 and Department 2 are scored as a pair, in any order
+
+- A job can now list fields whose order doesn't matter (`"score_unordered": [["department_1", "department_2"]]` in `jobs/faculty/job.json`). The shared evaluator pairs the answers with the known values in whichever order matches best.
+- **It stays strict:**
+  - Each known department must still be found once. The same department written twice counts once.
+  - Wrong or missing departments still count as wrong.
+  - Only fields that have a known value are re-paired, so an extra department can't stand in for one the key doesn't have.
+  - Matching still uses the existing exact or token-F1 rule.
+- **Both saved runs were rescored offline** with `python -m agents.bench --rescore <run>`. No model calls were made, and the old summaries are kept as `summary.prev.json`. With the rule switched off, today's scorer reproduces all 12 original totals exactly.
+
+| Model | 0.8 run, before → after | 0.9 run, before → after |
+|---|---|---|
+| Claude Opus 5.5 | 155 → 158 of 177 | 156 → 159 |
+| Claude Haiku 5.5 | 148 → 152 | 153 → 157 |
+| Claude Sonnet 5.5 | 144 → 149 | 140 → 143 |
+| DeepSeek V3.2 | 144 → 147 | 141 → 146 |
+| Nova Pro | 134 → 137 | 129 → 133 |
+| gpt-oss-120b | 127 → 130 | 128 → 132 |
+
+- Couvares accounts for +2 per model.
+- The rest comes from Vanessa Fong, Gabriel Arboleda, Dwight Carey and Li Zhang: in each case a model named one of the key's departments in the other field.
+- The order of the models doesn't change in either run.
+- **Not yet changed:** the published site snapshot (`static/benchmark/latest.json`) still shows the old scoring.
+
+### Answer-key entries checked by hand (2026-11-29)
+
+These are the entries where several models agreed against the key. The user checked each one:
+
+| Person | Field | Key said | Verdict | Key now |
+|---|---|---|---|---|
+| Kiara Vigil | Rank | Associate | She is now a full professor; the key was out of date | **Full** |
+| Jerome Himmelstein | Rank | Full | He is Professor Emeritus; the key was out of date | **Emeritus** |
+| Pawan Dhingra | Department 2 | Education Studies | **The key is right.** All 6 models were wrong (Anthropology and Sociology) | unchanged |
+| Vanessa Fong | Departments, Rank | Asian Studies / Anthropology, Full | **The key is right.** All 6 models missed at least one department; DeepSeek and Nova Pro were wrong on rank | unchanged |
+
+- The two corrections are in `jobs/faculty/faculty_dataset_100.csv`. Both saved runs were rescored again.
+- **The out-of-date key had been rewarding out-of-date answers.**
+  - In the 0.8 run, DeepSeek, Nova Pro and gpt-oss all said Vigil was "Associate", matching the old key, so they lose that point now.
+  - The Claude models had her current rank and gain it.
+- This is the first sign that the stronger models find newer sources, and that a key which "agrees with the models" can be agreeing with stale web pages.
+
+Correct fields out of 177, at each step:
+
+| Model | 0.8 run: original → departments as a pair → key corrected | 0.9 run: same steps | Wrong / blank in the 0.8 run, now |
+|---|---|---|---|
+| Claude Opus 5.5 | 155 → 158 → **158** | 156 → 159 → **161** | 4 / 15 |
+| Claude Haiku 5.5 | 148 → 152 → **154** | 153 → 157 → **157** | 5 / 18 |
+| Claude Sonnet 5.5 | 144 → 149 → **149** | 140 → 143 → **145** | 4 / 24 |
+| DeepSeek V3.2 | 144 → 147 → **146** | 141 → 146 → **146** | 17 / 14 |
+| Nova Pro | 134 → 137 → **136** | 129 → 133 → **133** | 21 / 20 |
+| gpt-oss-120b | 127 → 130 → **128** | 128 → 132 → **132** | 10 / 39 |
+
+- **The Claude models are now wrong on only 2–5 fields of 177. Almost all their misses are blanks.**
+  - Sonnet's 24 blanks are mostly emails it wouldn't infer.
+  - So among the Claude models, the remaining accuracy gap is mostly about how much each one is willing to fill in, not about getting things wrong.
+- DeepSeek and Nova Pro are wrong 4–5× as often as the Claude models.
+
+**Rules the key follows, still to be written into the task instructions:**
+- What makes a department "Department 1".
+- That combined departments like "Anthropology and Sociology" are coded as separate disciplines.
+- That only formal appointments count as departments. Dhingra's key entry suggests contributing affiliations don't.
+- What date the key describes.
+
+**Decision (2026-11-29):** the stop threshold is now 0.9 in code, and the rescored 0.9 run is the basis for the site's accuracy and cost figures. The overview's graphs and write-up will be updated from it in a later pass (NOTES.md #24).
