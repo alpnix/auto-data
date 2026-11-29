@@ -49,6 +49,9 @@ KEY_NAMES = (
 #   Nova: third-party aggregator listings of Bedrock on-demand rates (AWS's page renders prices in JS).
 #   Bedrock Claude 4.5 "us." profiles: INFERRED as the reported global rate ($1/$5, $3/$15) + ~10% geo
 #   premium, not read from AWS - confirm on the Bedrock pricing page before quoting.
+#   DeepSeek V3.2, gpt-oss-120b/20b, Gemma 3 27B, Llama 3.3 70B: AWS Price List API (AmazonBedrock,
+#   us-east-1, on-demand standard tier), read 2026-11-28. The same API lists Bedrock Claude Haiku 4.5
+#   "Regional" at $1.10/$5.50, matching the inferred rate below.
 #   Missing price = cost not estimated (tokens are still counted).
 MODEL_CONFIGS: Dict[str, Dict] = {
     # ── Amazon Bedrock (cheapest first) ──
@@ -57,8 +60,11 @@ MODEL_CONFIGS: Dict[str, Dict] = {
     "us.amazon.nova-pro-v1:0":                        {"provider": "bedrock", "label": "Bedrock · Nova Pro", "price": (0.80, 3.20)},
     "us.anthropic.claude-haiku-4-5-20251001-v1:0":    {"provider": "bedrock", "label": "Bedrock · Claude Haiku 4.5", "price": (1.10, 5.50)},
     "us.anthropic.claude-sonnet-4-5-20250929-v1:0":   {"provider": "bedrock", "label": "Bedrock · Claude Sonnet 4.5", "price": (3.30, 16.50)},
-    "deepseek.v3.2":                                  {"provider": "bedrock", "label": "Bedrock · DeepSeek V3.2"},
-    "us.meta.llama3-3-70b-instruct-v1:0":             {"provider": "bedrock", "label": "Bedrock · Llama 3.3 70B"},
+    "deepseek.v3.2":                                  {"provider": "bedrock", "label": "Bedrock · DeepSeek V3.2", "price": (0.62, 1.85)},
+    "openai.gpt-oss-120b-1:0":                        {"provider": "bedrock", "label": "Bedrock · OpenAI gpt-oss-120b", "price": (0.15, 0.60)},
+    "us.meta.llama3-3-70b-instruct-v1:0":             {"provider": "bedrock", "label": "Bedrock · Llama 3.3 70B", "price": (0.72, 0.72)},
+    "openai.gpt-oss-20b-1:0":                         {"provider": "bedrock", "label": "Bedrock · OpenAI gpt-oss-20b", "price": (0.07, 0.30)},
+    "google.gemma-3-27b-it":                          {"provider": "bedrock", "label": "Bedrock · Google Gemma 3 27B", "price": (0.23, 0.38)},
     # ── Direct APIs ──
     "claude-haiku-5-5":  {"provider": "anthropic", "label": "Claude Haiku 5.5 (direct)", "env_keys": ["ANTHROPIC_API_KEY"],
                           "price": (0.10, 0.50)},
