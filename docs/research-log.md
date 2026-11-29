@@ -122,3 +122,18 @@ This run is what the overview page shows. It cost $5.89.
 
 - All 18 rows ended as "Needs review".
 - Opus went over the $0.50 cap. The cap is checked after each round, so the last round can overshoot it.
+
+## 2026-11-29 · Retrieval removed: the agent loop beat the RAG pipeline
+
+The research job used to run a fixed retrieval (RAG) pipeline: search, scrape, store pages in a Milvus vector store, retrieve, then one extraction call per person. The agent loop replaced it in PR #4, and the web app no longer does any retrieval. The same 3 Amherst faculty (Couvares, Del Moral, Dhingra) were run through both with Claude Haiku 5.5 and scored against the same answer key:
+
+| Pipeline | Correct | Exact | Wrong | Blank | Cost / person | Time / person |
+|---|---|---|---|---|---|---|
+| Retrieval pipeline (2026-11-24 pilot) | 63% (17/27) | 16 | 3 | 7 | $0.0047 | 15.8 s |
+| Agent loop, no retrieval (2026-11-28 trial) | 85% (23/27) | 20 | 3 | 1 | $0.0097 | 16.5 s |
+
+- **6 more fields right, all from fewer blanks.** Blanks fell from 7 to 1, and wrong answers stayed at 3. The agent found more; it didn't guess more.
+- **Cost:** about half a cent more per person, but twice as much: roughly $0.46 vs $0.96 for all 99 faculty. The agent spends it on more searching and reading (up to 3 rounds) instead of one fixed pass. **Time** was about the same.
+- **It holds at a larger sample:** on 20 faculty the agent scored 84% (148/177) with Haiku (six-model comparison above).
+- **Why retrieval didn't help:** the pipeline stored each page as one chunk of at most 5,000 characters, so retrieval picked which pages the model saw, not which passages. Re-fetching every page the agents opened showed that only ~1% of wrong research answers could be blamed on page truncation, so there was little for retrieval to fix.
+- **Caveats:** one run each, four days apart (search results change between runs), and 27 fields. In the pilot, re-running one professor changed 2 of 9 answers, so a 6-field gap is larger than that noise but isn't a formal test.
