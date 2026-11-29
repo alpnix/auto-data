@@ -2,10 +2,10 @@
 
    Keys     the visitor's API keys, kept only in this browser (localStorage) and sent with
             each API call in the X-Auto-Data-Keys header (base64 JSON). The server uses them
-            for that request and never stores them. Entered in the API keys card on /setup
+            for that request and never stores them. Entered in the API keys card on /try
             (keysPanel): one dropdown per need (language model, web search) picks the provider.
-   Config   on the hosted site, the config generated on /setup is kept here as well and sent
-            with research runs (the server's disk is read-only and shared by all visitors).
+   Config   "your own job", drafted on /try by the setup agent, is kept here as well and sent
+            with each of its runs (the server keeps nothing between requests).
    stream   POST + Server-Sent Events reader (EventSource can't POST or send headers).
 
    window.AUTO_DATA = {hosted, maxEntities} is set by each template before this file loads. */
@@ -145,7 +145,7 @@
         setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
 
-    // ── API keys card (rendered into #keys on /setup) ─────────────────────────
+    // ── API keys card (rendered into #keys-panel on /try) ─────────────────────
 
     /* Fill `root` with one row per need: a provider dropdown plus that provider's key fields.
        Typing saves to this browser (keys.set), which fires `autodata:keys` so model lists reload.
@@ -237,8 +237,8 @@
         const bar = document.createElement('div');
         bar.className = 'hosted-bar';
         bar.innerHTML = `<div class="inner">Hosted demo: bring your own API keys
-            (<a href="/setup#keys">add them in Setup</a>), runs are limited to ${flags.maxEntities} entities,
-            and the vector store is local-only. For the full version,
+            (<a href="/try#keys">add them here</a>), and runs are limited to ${flags.maxEntities} rows
+            (1 college for the audit). For bigger runs,
             <a href="${REPO}#readme" target="_blank" rel="noopener">run it from GitHub</a>.</div>`;
         const nav = document.querySelector('.site-nav');
         if (nav) nav.after(bar);

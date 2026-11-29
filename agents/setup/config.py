@@ -1,13 +1,10 @@
 """
-Read access to the generated config/pipeline_config.py.
+Reading a pipeline config: the format the setup agent drafts "your own job" in.
 
-The config file is rewritten by the setup agent while the server is running, so
-every reader calls load_config() to get a freshly reloaded module instead of
-caching it at import time.
-
-A config can also arrive as text with a request (the hosted site keeps each visitor's
-config in their browser). That text is never executed: parse_config_source() reads only
-the literal assignments and pairs them with the standard extraction prompt.
+The web app keeps that config text in the visitor's browser and sends it with each run.
+The text is never executed: parse_config_source() reads only the literal assignments and
+pairs them with the standard extraction prompt. load_config() can still read a config saved
+as config/pipeline_config.py, for scripts.
 
 Components:
   load_config               reload and return the pipeline_config module (None if missing/broken)

@@ -1,8 +1,10 @@
 """
-Setup agent: turns a CSV + plain-English instructions into config/pipeline_config.py.
+Setup agent: turns a CSV + plain-English instructions into a job for the data agent ("your own
+job" on the web app's Try page), written as a pipeline config module.
 
-The agent may write exactly one file (config/pipeline_config.py);
-everything else it produces is returned to the caller for review.
+It writes no files: the config text is returned to the caller, who keeps it (the browser does)
+and sends it with each run, where it is parsed as data (agents/setup/config.py) and turned into
+a job (agents/harness/jobs.py job_from_config).
 
 Components (in the order process() runs them):
   parse_csv_dataset   split CSV columns into entity-identifying fields vs. fields to extract,
@@ -11,24 +13,42 @@ Components (in the order process() runs them):
   generate_config     LLM drafts the config module; the fixed parts are then injected by code
   _finalize_config    deterministic post-processing: entities, schema, fields, ground truth, braces
   verify_config       independent LLM review of the final config (results go to the log)
-  write_config        syntax-check and save to the single allowed path
 """
 
 import csv
 import json
 import re
 from dataclasses import dataclass
-from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Optional
 
-from agents.research.config import CONFIG_PATH, STANDARD_PROMPT_FUNCTION
+from agents.setup.config import CONFIG_PATH, STANDARD_PROMPT_FUNCTION
 from core.llm import DEFAULT_MODEL, HOSTED, MODEL_CONFIGS, build_llm_client, chat_json, chat_text
 
 CONFIG_FILENAME = CONFIG_PATH.name
 
 # Column names containing one of these are treated as identifying the entity
 # (what we search for) rather than as a value to extract.
-ENTITY_HINTS = ("name", "institution", "university", "organization", "company", "state", "country", "id")
+# Header words that mark a column as identifying the row (matched as whole words: "program_name" has "name").
+ENTITY_HINTS = {"name", "institution", "university", "college", "school", "organization", "company",
+                "state", "country", "city", "id"}
+
+
+def _identity_columns(headers: List[str], rows: List[Dict]) -> List[str]:
+    """Columns that identify a row (the rest are fields to collect): the leading columns that are
+    filled in on every row and look like identifiers (or are the very first column), e.g.
+    Institution, Name | PhD ... or college, state | esports_program ... ; falls back to any
+    identifier-like headers, then to the first column."""
+    def hinted(h):
+        return bool(ENTITY_HINTS & set(re.findall(r"[a-z]+", h.lower())))
+    def filled(h):
+        return all((r.get(h) or "").strip() for r in rows) if rows else True
+    leading = []
+    for i, h in enumerate(headers):
+        if filled(h) and (hinted(h) or i == 0) and len(leading) < 5:
+            leading.append(h)
+        else:
+            break
+    return leading or [h for h in headers if hinted(h)][:5] or headers[:1]
 
 
 @dataclass
@@ -73,13 +93,13 @@ class AgenticSetup:
         headers = list(rows[0].keys()) if rows else []
         rows = rows[start_row:end_row]
 
-        entity_fields = [h for h in headers if any(k in h.lower() for k in ENTITY_HINTS)][:5]
+        entity_fields = _identity_columns(headers, rows)
         # The primary identifier should be the name column when there is one.
-        entity_fields.sort(key=lambda h: "name" not in h.lower())
+        entity_fields.sort(key=lambda h: "name" not in re.findall(r"[a-z]+", h.lower()))
         target_fields = [{"key": snake_case(h), "label": h} for h in headers if h not in entity_fields]
 
         first = entity_fields[0].lower() if entity_fields else ""
-        entity_type = ("person" if "name" in first else "institution" if "institution" in first or "university" in first
+        entity_type = ("person" if first == "name" else "institution" if any(w in first for w in ("institution", "university", "college", "school"))
                        else "company" if "company" in first else "entity")
 
         entities, ground_truth = [], {}
@@ -250,16 +270,6 @@ Return JSON: {{"valid": true/false, "issues": ["..."]}}"""
         for issue in result.get("issues", []):
             self.log(f"Review: {issue}", "WARN")
         return result
-
-    @staticmethod
-    def write_config(code: str) -> Tuple[bool, str]:
-        """Compile-check then write config/pipeline_config.py. This is the agent's only write path."""
-        try:
-            compile(code, CONFIG_FILENAME, "exec")
-        except SyntaxError as e:
-            return False, f"Invalid Python syntax: {e}"
-        CONFIG_PATH.write_text(code)
-        return True, "Wrote config/pipeline_config.py"
 
     # ── workflow ─────────────────────────────────────────────────────────────
 

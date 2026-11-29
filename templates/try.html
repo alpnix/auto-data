@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Try the agent · auto-data</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&family=Source+Sans+3:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/auto-data.css') }}">
+    <script>window.AUTO_DATA = {{ {"hosted": hosted, "maxEntities": hosted_max_entities} | tojson }};</script>
+    <script src="{{ url_for('static', filename='js/auto-data.js') }}"></script>
+    <style>
+        .steps { display: grid; gap: 16px; }
+        .card { background: var(--figure-bg); border: 1px solid var(--figure-border); border-radius: 12px; padding: 18px; min-width: 0; scroll-margin-top: 16px; }
+        .card h2 { font-family: var(--mono); font-size: 12px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; margin-bottom: 12px; }
+        .card h2 .n { color: var(--accent); margin-right: 8px; }
+        .card h2 .opt { color: var(--muted); font-weight: 400; text-transform: none; letter-spacing: 0; }
+        .hint { font-size: 13.5px; color: var(--muted); margin-bottom: 10px; line-height: 1.5; }
+
+        /* 02 job */
+        .jobs { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+        .job { display: block; background: #fff; border: 1px solid var(--figure-border); border-radius: 10px; padding: 12px 14px; cursor: pointer; }
+        .job:hover { border-color: var(--accent); }
+        .job input { position: absolute; opacity: 0; pointer-events: none; }
+        .job:has(input:checked) { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-tint); }
+        .job:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+        .job .t { font-weight: 600; font-size: 15px; margin-bottom: 3px; }
+        .job .d { font-size: 13.5px; color: var(--text-2); line-height: 1.45; }
+        .job .m { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-top: 8px; letter-spacing: 0.03em; }
+
+        .jobs.own .job:not(.own-card) { display: none; }
+        .own-head { display: none; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+        .jobs.own + .own-head, .own-head.show { display: flex; }
+        .own-head .t { font-weight: 600; font-size: 16px; }
+        .own-panel { display: none; }
+        .own-panel.show { display: block; }
+        .own-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        .drop { border: 1.5px dashed #c3c9d0; border-radius: 10px; padding: 18px 14px; text-align: center; cursor: pointer; background: #fff; transition: border-color 0.15s, background 0.15s; }
+        .drop:hover, .drop.dragover, .drop:focus-visible { border-color: var(--accent); background: #f0f7f5; outline: none; }
+        .drop.has-file { border-style: solid; border-color: var(--accent); }
+        .drop .dt { font-size: 15px; }
+        .drop .dh { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-top: 2px; }
+        .drop .df { font-family: var(--mono); font-size: 12px; color: var(--accent-ink); margin-top: 6px; overflow-wrap: anywhere; }
+        .own-panel textarea { margin-top: 10px; min-height: 96px; }
+        .own-panel label.lab { display: block; font-family: var(--mono); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin: 14px 0 0; }
+        .own-actions { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 14px; }
+        .own-log { margin-top: 12px; max-height: 200px; overflow: auto; background: #fff; border: 1px solid var(--figure-border); border-radius: 8px; padding: 10px 12px; font-family: var(--mono); font-size: 12px; line-height: 1.6; color: var(--text-2); }
+        .own-log:empty { display: none; }
+        .own-log .ERROR { color: var(--bad); } .own-log .OK { color: var(--ok); } .own-log .WARN { color: var(--warn); }
+        .own-done { margin-top: 12px; border-left: 3px solid var(--ok); background: rgba(47, 125, 79, 0.07); border-radius: 0 8px 8px 0; padding: 10px 14px; font-size: 14px; }
+        .own-done[hidden] { display: none; }
+        .own-done details { margin-top: 6px; }
+        .own-done pre { margin-top: 8px; max-height: 320px; overflow: auto; background: #fff; border: 1px solid var(--figure-border); border-radius: 6px; padding: 10px 12px; font-family: var(--mono); font-size: 11.5px; white-space: pre-wrap; }
+        .blocked { opacity: 0.45; pointer-events: none; }
+        input[type="file"] { display: none; }
+
+        /* 03 rows */
+        .rows-wrap { overflow-x: auto; background: #fff; border: 1px solid var(--figure-border); border-radius: 8px; }
+        table.rows { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+        table.rows th { font-family: var(--mono); font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); text-align: left; padding: 8px 8px 6px; border-bottom: 1px solid var(--rule); white-space: nowrap; }
+        table.rows td { padding: 4px 6px; border-bottom: 1px solid var(--rule); }
+        table.rows td input { width: 100%; min-width: 120px; padding: 6px 8px; font-size: 13.5px; }
+        table.rows td.x { width: 1%; }
+        .icon-btn { background: none; border: none; color: var(--muted); font-size: 18px; line-height: 1; padding: 4px 8px; text-transform: none; letter-spacing: 0; }
+        .icon-btn:hover:not(:disabled) { background: none; color: var(--bad); }
+        .row-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 10px; font-size: 13.5px; color: var(--muted); }
+        details.paste { margin-top: 10px; font-size: 13.5px; }
+        details.paste summary { cursor: pointer; color: var(--accent-ink); }
+        details.paste textarea { margin-top: 8px; min-height: 90px; font-family: var(--mono); font-size: 12.5px; }
+
+        /* 04 fields */
+        .field-tools { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; font-size: 13.5px; color: var(--muted); }
+        .link-btn { background: none; border: none; padding: 0; color: var(--accent-ink); font-family: var(--sans); font-size: 13.5px; text-transform: none; letter-spacing: 0; border-bottom: 1px solid rgba(15, 118, 110, 0.35); border-radius: 0; }
+        .link-btn:hover:not(:disabled) { background: none; color: var(--accent); }
+        .fields { max-height: 380px; overflow: auto; background: #fff; border: 1px solid var(--figure-border); border-radius: 8px; }
+        .field { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: start; padding: 8px 12px; border-bottom: 1px solid var(--rule); font-size: 14px; }
+        .field:last-child { border-bottom: none; }
+        .field input[type=checkbox] { margin-top: 4px; accent-color: var(--accent); }
+        .field .k { font-weight: 600; }
+        .field .k code { font-size: 11.5px; color: var(--muted); font-weight: 400; margin-left: 6px; }
+        .field .d { font-size: 13px; color: var(--text-2); line-height: 1.45; overflow-wrap: anywhere; }
+        .field .tag { font-family: var(--mono); font-size: 10.5px; color: var(--accent-ink); background: var(--accent-tint); border-radius: 4px; padding: 1px 6px; margin-left: 6px; }
+        .add-field { display: grid; grid-template-columns: minmax(140px, 220px) 1fr auto; gap: 8px; margin-top: 10px; }
+        .add-field input { min-width: 0; }
+
+        /* 05 run */
+        .run-bar { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+        .run-bar label { font-family: var(--mono); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+        .run-bar select { min-width: 220px; }
+        .run-status { font-size: 14px; color: var(--text-2); }
+
+        /* progress + results */
+        .notices { display: flex; flex-direction: column; gap: 6px; margin: 18px 0 0; }
+        .notices:empty { display: none; }
+        .notice { font-size: 14px; color: var(--text-2); background: var(--accent-tint); border-left: 3px solid var(--accent); border-radius: 0 6px 6px 0; padding: 8px 12px; }
+        .notice.error { background: rgba(184, 50, 42, 0.07); border-left-color: var(--bad); }
+        .notice a { color: var(--accent-ink); border-bottom: 1px solid rgba(15, 118, 110, 0.35); }
+
+        .summary { display: none; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 0; margin-top: 22px; background: var(--figure-bg); border: 1px solid var(--figure-border); border-radius: 12px; overflow: hidden; }
+        .summary.show { display: grid; }
+        .stat { padding: 14px 16px; border-right: 1px solid var(--rule); }
+        .stat .v { font-family: var(--serif); font-size: 26px; font-weight: 500; display: block; }
+        .stat .l { font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+        .stat .s { display: block; font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+
+        .results { display: grid; gap: 14px; margin-top: 18px; }
+        .row-card { background: #fff; border: 1px solid var(--figure-border); border-radius: 12px; overflow: hidden; min-width: 0; }
+        .row-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; padding: 12px 16px; background: var(--pane-head); border-bottom: 1px solid var(--figure-border); }
+        .row-head .t { font-weight: 600; font-size: 15.5px; }
+        .row-head .t small { font-weight: 400; color: var(--muted); margin-left: 6px; font-size: 13px; }
+        .row-head .st { font-family: var(--mono); font-size: 11.5px; color: var(--muted); }
+        .row-head .st.run { color: var(--accent-ink); }
+        .row-head .st.err { color: var(--bad); }
+        .row-body { overflow-x: auto; }
+        table.answers { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+        table.answers td { padding: 7px 12px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+        table.answers tr:last-child td { border-bottom: none; }
+        table.answers td.f { width: 28%; color: var(--text-2); font-weight: 500; }
+        table.answers td.v { overflow-wrap: anywhere; }
+        table.answers td.c { width: 90px; white-space: nowrap; font-family: var(--mono); font-size: 11.5px; color: var(--muted); }
+        .bar { display: inline-block; height: 5px; border-radius: 3px; background: var(--accent); vertical-align: middle; margin-right: 6px; }
+        .bar.low { background: var(--warn); }
+        .truth { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; }
+        .mark { font-family: var(--mono); font-size: 11px; margin-left: 6px; }
+        .mark.ok { color: var(--ok); } .mark.close { color: var(--warn); } .mark.no { color: var(--bad); }
+        .row-foot { padding: 10px 16px; font-size: 13px; color: var(--text-2); border-top: 1px solid var(--rule); line-height: 1.5; }
+        .row-foot a { color: var(--accent-ink); border-bottom: 1px solid rgba(15, 118, 110, 0.3); overflow-wrap: anywhere; }
+        .flags { color: var(--warn); }
+        .downloads { display: none; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 18px; }
+        .downloads.show { display: flex; }
+        .downloads .path { font-family: var(--mono); font-size: 12.5px; color: var(--muted); }
+
+        @media (max-width: 640px) {
+            .add-field, .own-grid { grid-template-columns: 1fr; }
+            table.answers td.f { width: 38%; }
+            .stat { border-right: none; border-bottom: 1px solid var(--rule); }
+        }
+    </style>
+</head>
+<body>
+    <nav class="site-nav">
+        <div class="inner">
+            <a class="brand" href="/"><b>auto</b>-data<span class="sep">/</span><span class="org">C2i, Davidson</span></a>
+            <ul class="nav-links">
+                <li><a href="/">overview</a></li>
+                <li><a href="/try" class="active">try the agent</a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <div class="page">
+        <header class="page-head">
+            <div class="kicker">Data agent</div>
+            <h1>Try the agent</h1>
+            <p class="subtitle">One agent, any data-collection job. Start from one of C2i's jobs or bring your own spreadsheet, choose what to collect, and watch the agent search, read and answer round by round.{% if hosted %} The hosted demo runs a few rows at a time on your own keys.{% endif %}</p>
+        </header>
+
+        <div class="steps">
+            <section class="card" id="keys">
+                <h2><span class="n">01</span>API keys{% if not hosted %} <span class="opt">(optional when running locally)</span>{% endif %}</h2>
+                <div id="keys-panel"></div>
+            </section>
+
+            <section class="card">
+                <h2><span class="n">02</span>Job</h2>
+                <div class="jobs" id="jobs" role="radiogroup" aria-label="Job"><p class="hint">Loading jobs…</p></div>
+                <div class="own-head" id="own-head">
+                    <span class="t">Your own job</span>
+                    <button type="button" class="link-btn" id="own-back">← Back to C2i's jobs</button>
+                </div>
+                <div class="own-panel" id="own-panel">
+                    <p class="hint">Give the agent a spreadsheet of the rows to research (people, colleges, programs…) and plain-English instructions. A setup agent reads both and drafts the job: which columns identify a row, which fields to fill, and where to start searching. Filled-in values in your CSV become an answer key the results are scored against.</p>
+                    <div class="own-grid">
+                        <div>
+                            <div class="drop" id="ins-drop" tabindex="0" role="button" aria-label="Upload instructions file">
+                                <div class="dt">Instructions</div><div class="dh">TXT or MD, or type below</div><div class="df" id="ins-file"></div>
+                            </div>
+                            <input type="file" id="ins-input" accept=".txt,.md">
+                            <textarea id="ins-text" placeholder="What should the agent collect, and from where?&#10;&#10;e.g. For each faculty member, find where they got their PhD and bachelor's degree, their rank and department. Prefer the college's own profile pages."></textarea>
+                        </div>
+                        <div>
+                            <div class="drop" id="csv-drop" tabindex="0" role="button" aria-label="Upload CSV file">
+                                <div class="dt">Spreadsheet (CSV)</div><div class="dh">one row per thing to research</div><div class="df" id="csv-file"></div>
+                            </div>
+                            <input type="file" id="csv-input" accept=".csv,text/csv">
+                            <textarea id="csv-text" spellcheck="false" placeholder="Or paste CSV here&#10;&#10;name,institution,phd,email&#10;Jane Doe,Example College,,&#10;"></textarea>
+                        </div>
+                    </div>
+                    <label class="lab" for="extra-text">Anything else <span style="text-transform:none;letter-spacing:0">(optional)</span></label>
+                    <textarea id="extra-text" style="min-height:60px" placeholder="e.g. Only use .edu sites. Ignore LinkedIn."></textarea>
+                    <div class="own-actions">
+                        <button type="button" id="own-generate" disabled>Draft the job</button>
+                        <span class="run-status" id="own-status">Add instructions and a CSV. Uses the model picked in step 05.</span>
+                    </div>
+                    <div class="own-log" id="own-log"></div>
+                    <div class="own-done" id="own-done" hidden></div>
+                </div>
+            </section>
+
+            <section class="card" id="step-rows">
+                <h2><span class="n">03</span>Rows <span class="opt" id="rows-note"></span></h2>
+                <p class="hint" id="rows-hint"></p>
+                <div class="rows-wrap"><table class="rows" id="rows-table"></table></div>
+                <div class="row-actions">
+                    <button type="button" class="secondary" id="add-row">Add row</button>
+                    <button type="button" class="link-btn" id="reset-rows">Use the job's rows</button>
+                    <span id="rows-count"></span>
+                </div>
+                <details class="paste">
+                    <summary>Paste a list</summary>
+                    <p class="hint" style="margin-top:8px">One per line. Either just the <span id="paste-col">name</span>, or comma-separated values in the column order above. Replaces the rows.</p>
+                    <textarea id="paste-text" spellcheck="false"></textarea>
+                    <button type="button" class="secondary" id="paste-apply" style="margin-top:8px">Use these rows</button>
+                </details>
+            </section>
+
+            <section class="card" id="step-fields">
+                <h2><span class="n">04</span>Fields to collect</h2>
+                <div class="field-tools">
+                    <span id="fields-count"></span>
+                    <button type="button" class="link-btn" id="fields-all">All</button>
+                    <button type="button" class="link-btn" id="fields-none">None</button>
+                    <button type="button" class="link-btn" id="fields-reset">Job defaults</button>
+                </div>
+                <div class="fields" id="fields"></div>
+                <div class="add-field">
+                    <input type="text" id="new-field-name" placeholder="New field, e.g. Dining options" aria-label="New field name">
+                    <input type="text" id="new-field-desc" placeholder="What to look for (optional)" aria-label="New field description">
+                    <button type="button" class="secondary" id="add-field">Add</button>
+                </div>
+            </section>
+
+            <section class="card">
+                <h2><span class="n">05</span>Run</h2>
+                <div class="run-bar">
+                    <label for="model-select">Model</label>
+                    <select id="model-select"><option value="">Loading…</option></select>
+                    <button type="button" id="start-btn" disabled>Start</button>
+                    <span class="run-status" id="run-status"></span>
+                </div>
+            </section>
+        </div>
+
+        <div class="notices" id="notices"></div>
+        <div class="summary" id="summary"></div>
+        <div class="downloads" id="downloads"></div>
+        <div class="results" id="results"></div>
+    </div>
+
+    <script>
+        const { esc, safeUrl } = AutoData;
+        const $ = (id) => document.getElementById(id);
+        const state = { jobs: [], job: null, defaults: null, rows: [], fields: [], running: false, plan: null };
+
+        function addNotice(message, kind = '', link = null) {
+            const el = document.createElement('div');
+            el.className = `notice ${kind}`;
+            el.textContent = message;
+            if (link) el.append(' ', Object.assign(document.createElement('a'), { href: link.href, textContent: link.text }));
+            $('notices').appendChild(el);
+        }
+
+        // ── 01 keys + models ────────────────────────────────────────────────
+        AutoData.keysPanel($('keys-panel'));
+        async function loadModels() {
+            const select = $('model-select');
+            try {
+                const data = await (await AutoData.api('/api/models')).json();
+                select.innerHTML = '';
+                (data.models || []).forEach(m => {
+                    select.append(Object.assign(document.createElement('option'), { value: m.id, textContent: m.label, selected: m.id === data.default }));
+                });
+                if (!select.options.length) select.innerHTML = '<option value="">No models: add a key in step 01</option>';
+            } catch (e) {
+                select.innerHTML = '<option value="">Error loading models</option>';
+            }
+            refreshStart();
+            ownReady();
+        }
+        document.addEventListener('autodata:keys', loadModels);
+
+        // ── 02 jobs ─────────────────────────────────────────────────────────
+        // C2i's jobs come from /api/jobs; "your own job" is drafted on this page by the setup agent
+        // and kept in this browser (AutoData.config), then sent with each run as plain data.
+        const OWN = { name: 'custom', title: 'Your own job', kind: 'research', source: 'browser' };
+
+        async function loadJobs() {
+            const data = await (await fetch('/api/jobs')).json();
+            state.jobs = (data.jobs || []).filter(j => j.name !== 'custom');
+            $('jobs').innerHTML = state.jobs.map(j => `
+                <label class="job">
+                    <input type="radio" name="job" value="${esc(j.name)}">
+                    <div class="t">${esc(j.title)}</div>
+                    <div class="d">${esc(j.summary)}</div>
+                    <div class="m">${j.rows ? `${+j.rows} ${esc(j.row_label || 'row')}s` : ''}${j.has_answer_key ? ' · answer key' : ''}${j.checks ? ' · evidence checks' : ''}${(j.context_files || []).length ? ` · ${j.context_files.length} context file(s)` : ''}</div>
+                </label>`).join('') + `
+                <label class="job own-card" style="border-style:dashed">
+                    <input type="radio" name="job" value="custom">
+                    <div class="t">+ Your own job</div>
+                    <div class="d">Bring a spreadsheet and plain-English instructions; the agent drafts the job and runs it.</div>
+                    <div class="m" id="own-meta"></div>
+                </label>`;
+            $('own-meta').textContent = AutoData.config.get() ? 'last one saved in this browser' : '';
+            $('jobs').querySelectorAll('input[name=job]').forEach(r => r.addEventListener('change', () => selectJob(r.value)));
+            const wanted = new URLSearchParams(location.search).get('job');
+            selectJob(wanted === 'custom' || state.jobs.some(j => j.name === wanted) ? wanted : state.jobs[0].name);
+        }
+
+        function checkRadio(name) {
+            const r = $('jobs').querySelector(`input[value="${CSS.escape(name)}"]`);
+            if (r) r.checked = true;
+        }
+
+        function blockSteps(blocked, message) {
+            ['step-rows', 'step-fields'].forEach(id => $(id).classList.toggle('blocked', blocked));
+            if (blocked) {
+                state.defaults = null;
+                state.rows = []; state.fields = [];
+                $('rows-table').innerHTML = ''; $('fields').innerHTML = '';
+                $('rows-hint').textContent = message; $('rows-note').textContent = '';
+                $('rows-count').textContent = ''; $('fields-count').textContent = message;
+                refreshStart();
+            }
+        }
+
+        async function selectJob(name) {
+            checkRadio(name);
+            const own = name === 'custom';
+            $('jobs').classList.toggle('own', own);
+            $('own-head').classList.toggle('show', own);
+            $('own-panel').classList.toggle('show', own);
+            if (own) return openOwn();
+            state.job = state.jobs.find(j => j.name === name);
+            blockSteps(false);
+            const d = await (await fetch(`/api/jobs/${encodeURIComponent(name)}`)).json();
+            if (d.error) { addNotice(d.error, 'error'); return; }
+            state.defaults = d;
+            resetRows();
+            resetFields();
+        }
+
+        async function openOwn() {
+            state.job = OWN;
+            const saved = AutoData.config.get();
+            if (!saved) { blockSteps(true, 'Draft your job in step 02 first.'); return; }
+            await useOwnJob(saved, 'Using the job you drafted last time (kept in this browser). Draft a new one above to replace it.');
+        }
+
+        async function useOwnJob(config, message) {
+            const d = await (await AutoData.api('/api/jobs/custom', { config })).json();
+            if (d.error) { blockSteps(true, 'Draft your job in step 02 first.'); addNotice(d.error, 'error'); return; }
+            blockSteps(false);
+            state.defaults = d;
+            resetRows();
+            resetFields();
+            const done = $('own-done');
+            done.hidden = false;
+            done.innerHTML = `<b>${esc(d.title)}</b>: ${d.rows.length} row${d.rows.length === 1 ? '' : 's'}, ${d.fields.length} fields to collect${d.has_answer_key ? ', with an answer key from your CSV' : ''}. ${esc(message)}
+                <details><summary>See the job the agent drafted</summary><pre id="own-config"></pre></details>`;
+            $('own-config').textContent = config;
+        }
+
+        $('own-back').addEventListener('click', () => selectJob(state.jobs[0].name));
+
+        // own job: files or pasted text, then the setup agent drafts the job
+        function wireDrop(dropId, inputId, textId, fileId) {
+            const drop = $(dropId), input = $(inputId);
+            const load = (file) => {
+                const reader = new FileReader();
+                reader.onload = (e) => { $(textId).value = e.target.result; $(fileId).textContent = file.name; drop.classList.add('has-file'); ownReady(); };
+                reader.readAsText(file);
+            };
+            drop.addEventListener('click', () => input.click());
+            drop.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.click(); } });
+            ['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add('dragover'); }));
+            ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove('dragover'); }));
+            drop.addEventListener('drop', (e) => { if (e.dataTransfer.files[0]) load(e.dataTransfer.files[0]); });
+            input.addEventListener('change', () => { if (input.files[0]) load(input.files[0]); });
+            $(textId).addEventListener('input', ownReady);
+        }
+        wireDrop('ins-drop', 'ins-input', 'ins-text', 'ins-file');
+        wireDrop('csv-drop', 'csv-input', 'csv-text', 'csv-file');
+
+        function ownReady() {
+            const ins = $('ins-text').value.trim(), csv = $('csv-text').value.trim();
+            const lines = csv ? csv.split('\n').filter(l => l.trim()).length : 0;
+            const model = $('model-select').value;
+            $('own-generate').disabled = !(ins && lines >= 2 && model) || state.drafting;
+            if (state.drafting) return;
+            $('own-status').textContent = !ins ? 'Add instructions.' : lines < 2 ? 'Add a CSV with a header row and at least one row.'
+                : !model ? 'Add a language model key in step 01.' : `${lines - 1} row${lines === 2 ? '' : 's'} · uses ${$('model-select').selectedOptions[0]?.text || 'the model in step 05'}.`;
+        }
+        $('model-select').addEventListener('change', ownReady);
+
+        $('own-generate').addEventListener('click', async () => {
+            state.drafting = true;
+            const btn = $('own-generate'), log = $('own-log');
+            btn.disabled = true; btn.textContent = 'Drafting…';
+            $('own-status').textContent = 'The setup agent is reading your files (about a minute)…';
+            log.innerHTML = ''; $('own-done').hidden = true;
+            const addLog = (line) => {
+                const el = document.createElement('div');
+                el.className = (String(line).match(/\[(\w+)\]/) || [])[1] || '';
+                el.textContent = line;
+                log.appendChild(el); log.scrollTop = log.scrollHeight;
+            };
+            try {
+                const res = await AutoData.api('/api/setup/generate', {
+                    instructions: $('ins-text').value, dataset: $('csv-text').value, extra: $('extra-text').value,
+                    start_row: 0, end_row: null, model: $('model-select').value });
+                if (!res.ok) throw new Error(`Server error (${res.status})`);
+                const r = await res.json();
+                (r.logs || []).forEach(addLog);
+                if (!r.success || !r.config) throw new Error(r.error || 'The setup agent could not draft a job');
+                if (!AutoData.config.set(r.config)) addLog('[WARN] This browser blocked local storage: the job will be lost on reload');
+                $('own-meta').textContent = 'last one saved in this browser';
+                await useOwnJob(r.config, 'Check the rows and fields below, then run it.');
+                $('own-status').textContent = 'Drafted.';
+                $('step-rows').scrollIntoView({ behavior: 'smooth', block: 'start' });
+            } catch (e) {
+                addLog('[ERROR] ' + e.message);
+                $('own-status').textContent = 'Drafting failed; see the log.';
+            } finally {
+                state.drafting = false;
+                btn.textContent = 'Draft the job';
+                ownReady();
+            }
+        });
+
+        // ── 03 rows ─────────────────────────────────────────────────────────
+        const columns = () => state.defaults.row_columns || Object.keys(state.defaults.rows[0] || { name: '' });
+        const startRows = () => Math.min(state.defaults.max_rows, 3);
+
+        function resetRows() {
+            state.rows = state.defaults.rows.slice(0, startRows()).map(r => ({ ...r }));
+            const d = state.defaults, label = d.row_label || 'row';
+            $('rows-note').textContent = `(up to ${d.max_rows} per run${AutoData.hosted ? ' on the hosted demo' : ''})`;
+            $('rows-hint').textContent = (label === 'row' ? 'The agent researches each row on its own.' : `Each row is one ${label} the agent researches.`) + ` These are the first ${state.rows.length} of the job's ${d.rows.length}; edit them or add your own.`
+                + (/(^|_)id$/i.test(d.id_column || '') && columns().includes(d.id_column) ? ` Leave ${d.id_column} blank to number new rows.` : '')
+                + (d.has_answer_key ? ' Rows from the job are scored against its answer key.' : '');
+            const display = columns().find(c => /name/i.test(c) && c !== d.id_column) || columns().find(c => c !== d.id_column) || columns()[0];
+            $('paste-col').textContent = display;
+            renderRows();
+        }
+
+        function renderRows() {
+            const cols = columns();
+            $('rows-table').innerHTML = `<thead><tr>${cols.map(c => `<th>${esc(c)}</th>`).join('')}<th></th></tr></thead><tbody>` +
+                state.rows.map((r, i) => `<tr>${cols.map(c => `<td><input type="text" data-i="${i}" data-c="${esc(c)}" value="${esc(r[c] || '')}" aria-label="${esc(c)} for row ${i + 1}"></td>`).join('')}
+                    <td class="x"><button type="button" class="icon-btn" data-del="${i}" aria-label="Remove row ${i + 1}">&times;</button></td></tr>`).join('') + '</tbody>';
+            $('rows-table').querySelectorAll('input').forEach(inp => inp.addEventListener('input', () => { state.rows[+inp.dataset.i][inp.dataset.c] = inp.value; }));
+            $('rows-table').querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', () => { state.rows.splice(+b.dataset.del, 1); renderRows(); }));
+            const n = state.rows.length, max = state.defaults.max_rows;
+            $('rows-count').textContent = `${n} row${n === 1 ? '' : 's'}` + (n > max ? ` · only the first ${max} will run` : '');
+            $('add-row').disabled = n >= Math.max(max, 1) * 3;
+            refreshStart();
+        }
+
+        $('add-row').addEventListener('click', () => {
+            state.rows.push(Object.fromEntries(columns().map(c => [c, ''])));
+            renderRows();
+            const inputs = $('rows-table').querySelectorAll('tbody tr:last-child input');
+            (inputs[columns().indexOf($('paste-col').textContent)] || inputs[0])?.focus();
+        });
+        $('reset-rows').addEventListener('click', resetRows);
+        $('paste-apply').addEventListener('click', () => {
+            const cols = columns(), display = $('paste-col').textContent;
+            const lines = $('paste-text').value.split('\n').map(l => l.trim()).filter(Boolean);
+            if (lines.length && lines[0].toLowerCase().replace(/\s/g, '') === cols.join(',').toLowerCase()) lines.shift();   // header line
+            state.rows = lines.map(line => {
+                const parts = parseCsvLine(line);
+                if (parts.length === 1) return Object.fromEntries(cols.map(c => [c, c === display ? parts[0] : '']));
+                return Object.fromEntries(cols.map((c, i) => [c, parts[i] || '']));
+            });
+            renderRows();
+        });
+        function parseCsvLine(line) {
+            const out = []; let cur = '', q = false;
+            for (let i = 0; i < line.length; i++) {
+                const ch = line[i];
+                if (q) { if (ch === '"' && line[i + 1] === '"') { cur += '"'; i++; } else if (ch === '"') q = false; else cur += ch; }
+                else if (ch === '"') q = true;
+                else if (ch === ',') { out.push(cur.trim()); cur = ''; }
+                else cur += ch;
+            }
+            out.push(cur.trim());
+            return out;
+        }
+
+        // ── 04 fields ───────────────────────────────────────────────────────
+        function resetFields() {
+            state.fields = state.defaults.fields.map(f => ({ ...f, on: true, custom: false }));
+            renderFields();
+        }
+        function renderFields() {
+            $('fields').innerHTML = state.fields.map((f, i) => `
+                <label class="field">
+                    <input type="checkbox" data-i="${i}" ${f.on ? 'checked' : ''}>
+                    <span><span class="k">${esc(f.label || f.key)}${f.label && f.label !== f.key ? `<code>${esc(f.key)}</code>` : ''}${f.allowed ? '<span class="tag">coded</span>' : ''}${f.custom ? '<span class="tag">added</span>' : ''}</span>
+                        <span class="d">${esc(f.description || '')}${f.allowed ? ` · ${esc(f.allowed.join(' / '))}` : ''}</span></span>
+                    ${f.custom ? `<button type="button" class="icon-btn" data-del="${i}" aria-label="Remove ${esc(f.label)}">&times;</button>` : '<span></span>'}
+                </label>`).join('');
+            $('fields').querySelectorAll('input[type=checkbox]').forEach(c => c.addEventListener('change', () => { state.fields[+c.dataset.i].on = c.checked; countFields(); }));
+            $('fields').querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', (e) => { e.preventDefault(); state.fields.splice(+b.dataset.del, 1); renderFields(); }));
+            countFields();
+        }
+        function countFields() {
+            const on = state.fields.filter(f => f.on).length;
+            $('fields-count').textContent = `${on} of ${state.fields.length} selected`;
+            refreshStart();
+        }
+        $('fields-all').addEventListener('click', () => { state.fields.forEach(f => f.on = true); renderFields(); });
+        $('fields-none').addEventListener('click', () => { state.fields.forEach(f => f.on = false); renderFields(); });
+        $('fields-reset').addEventListener('click', resetFields);
+        $('add-field').addEventListener('click', () => {
+            const label = $('new-field-name').value.trim();
+            if (!label) { $('new-field-name').focus(); return; }
+            const key = label.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+            if (!key || state.fields.some(f => f.key === key)) { $('new-field-name').select(); return; }
+            state.fields.push({ key, label, description: $('new-field-desc').value.trim(), on: true, custom: true });
+            $('new-field-name').value = $('new-field-desc').value = '';
+            renderFields();
+            $('fields').scrollTop = $('fields').scrollHeight;
+        });
+        $('new-field-desc').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('add-field').click(); });
+        $('new-field-name').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('add-field').click(); });
+
+        // ── 05 run ──────────────────────────────────────────────────────────
+        function refreshStart() {
+            const ready = !state.running && state.defaults && $('model-select').value
+                && state.rows.some(r => Object.values(r).some(v => String(v).trim()))
+                && state.fields.some(f => f.on);
+            $('start-btn').disabled = !ready;
+            if (state.running) return;
+            const hint = !$('model-select').value ? 'Add a language model key in step 01'
+                : !state.defaults ? (state.job === OWN ? 'Draft your job in step 02 first' : '')
+                : !state.fields.some(f => f.on) ? 'Pick at least one field' : '';
+            const status = $('run-status');
+            if (hint) { status.textContent = hint; status.dataset.hint = '1'; }
+            else if (status.dataset.hint) { status.textContent = ''; delete status.dataset.hint; }
+        }
+        $('model-select').addEventListener('change', refreshStart);
+
+        const pct = (v) => v == null ? '–' : `${Math.round(v * 100)}%`;
+        const usd = (v) => v == null ? '–' : v < 0.01 ? `$${v.toFixed(4)}` : `$${v.toFixed(3)}`;
+        const MARK = { '🟢': ['ok', 'exact'], '🟡': ['close', 'close'], '🔴': ['no', 'wrong'], '⚪': ['', ''] };
+
+        function rowTitle(entity) {
+            const d = state.defaults, cols = columns();
+            const display = cols.find(c => /name/i.test(c) && c !== d.id_column) || cols[0];
+            const rest = cols.filter(c => c !== display && c !== d.id_column && !/url/i.test(c)).map(c => entity[c]).filter(Boolean);
+            return `${esc(entity[display] || entity[d.id_column] || 'Row')}${rest.length ? `<small>${esc(rest.join(' · '))}</small>` : ''}`;
+        }
+
+        function answersTable(plan, answers, confidence, evaluation) {
+            return `<table class="answers">${plan.fields.map(f => {
+                const v = answers[f.key], c = confidence[f.key];
+                const ev = evaluation && evaluation.fields[f.key];
+                const [cls, word] = ev ? MARK[ev.symbol] || ['', ''] : ['', ''];
+                const url = safeUrl(v);
+                const value = v == null ? '<span style="color:var(--faint)">…</span>' : url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(v)}</a>` : esc(v);
+                const truth = ev && ev.status !== 'no_ground_truth' && ev.symbol !== '🟢' ? `<span class="truth">answer key: ${esc(ev.ground_truth)}</span>` : '';
+                return `<tr><td class="f">${esc(f.label)}</td><td class="v">${value}${word ? `<span class="mark ${cls}">${word}</span>` : ''}${truth}</td>
+                    <td class="c">${c == null ? '' : `<span class="bar ${c < 0.8 ? 'low' : ''}" style="width:${Math.round(c * 40)}px"></span>${(+c).toFixed(1)}</td>`}</tr>`;
+            }).join('')}</table>`;
+        }
+
+        const handlers = {
+            notice(d) { addNotice(d.message); },
+            error(d) { addNotice(d.error || 'Unknown error', 'error'); },
+            plan(d) {
+                state.plan = d;
+                $('results').innerHTML = d.entities.map((e, i) => `
+                    <div class="row-card" id="row-${i}">
+                        <div class="row-head"><div class="t">${rowTitle(e)}</div><div class="st" id="st-${i}">waiting</div></div>
+                        <div class="row-body" id="body-${i}"></div>
+                        <div class="row-foot" id="foot-${i}" hidden></div>
+                    </div>`).join('');
+                $('run-status').textContent = `Running ${d.rows} ${d.row_label}${d.rows === 1 ? '' : 's'} with ${$('model-select').selectedOptions[0]?.text || d.model}`;
+            },
+            start(d) {
+                $(`st-${d.index}`).textContent = 'round 1: searching…';
+                $(`st-${d.index}`).className = 'st run';
+                $(`row-${d.index}`).scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+            },
+            round(d) {
+                const st = $(`st-${d.index}`);
+                st.textContent = `round ${+d.round} of ${+d.max_rounds} · ${d.opened.length} pages read · ${d.low_confidence.length} fields unsure` + (d.cost_usd != null ? ` · ${usd(d.cost_usd)}` : '');
+                $(`body-${d.index}`).innerHTML = answersTable(state.plan, d.answers, d.confidence, null);
+            },
+            row(d) {
+                const st = $(`st-${d.index}`), foot = $(`foot-${d.index}`);
+                if (d.error) { st.textContent = 'failed'; st.className = 'st err'; foot.hidden = false; foot.textContent = d.error; return; }
+                const answers = d.row ? Object.fromEntries(state.plan.fields.map(f => [f.key, d.row[f.key] ?? d.answers[f.key]])) : d.answers;
+                $(`body-${d.index}`).innerHTML = answersTable(state.plan, answers, d.confidence, d.evaluation);
+                const s = d.evaluation && d.evaluation.summary;
+                const scored = s ? s.total_fields - s.no_ground_truth : 0;
+                st.className = 'st';
+                st.textContent = `${d.rounds} round${d.rounds === 1 ? '' : 's'} · ${d.pages} pages · ${usd(d.cost_usd)} · ${Math.round(d.seconds)}s`
+                    + (scored ? ` · ${s.exact_matches + s.semantic_matches}/${scored} match the answer key` : '');
+                const flags = (d.checks && d.checks.qa_flags) || [], fmt = (d.checks && d.checks.format_errors) || [];
+                const status = d.row && d.row.coding_status ? `Status: <b>${esc(d.row.coding_status)}</b>. ` : '';
+                const sources = (d.sources || []).map(u => safeUrl(u)).filter(Boolean)
+                    .map(u => `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(u.replace(/^https?:\/\/(www\.)?/, '').slice(0, 70))}</a>`).join(' · ');
+                foot.hidden = false;
+                foot.innerHTML = status + (flags.length || fmt.length ? `<span class="flags">${esc([...flags, ...fmt.map(e => '[QA] Format: ' + e)].join(' '))}</span><br>` : '')
+                    + `Stopped: ${esc(d.stop_reason.replace(/_/g, ' '))}. Sources: ${sources || 'none'}`;
+            },
+            stats(d) {
+                $('run-status').textContent = `${d.done} of ${d.total} done · ${usd(d.cost_usd)} · ${Math.round(d.elapsed_seconds)}s` + (d.accuracy != null ? ` · ${pct(d.accuracy)} match the answer key` : '');
+            },
+            done(s) {
+                const a = s.accuracy;
+                const stats = [
+                    [`${s.finished}/${s.rows}`, 'rows done', ''],
+                    [usd(s.cost_usd), 'cost (est.)', `${usd(s.cost_per_row_usd)} per row`],
+                    [`${Math.round(s.seconds)}s`, 'time', `${s.searches} searches · ${s.pages} pages`],
+                    [((s.input_tokens + s.output_tokens) / 1000).toFixed(1) + 'k', 'tokens', `${(s.input_tokens / 1000).toFixed(1)}k in · ${(s.output_tokens / 1000).toFixed(1)}k out`],
+                ];
+                if (a) stats.splice(1, 0, [pct(a.accuracy), 'answer key', `${a.correct}/${a.fields_scored} fields · ${pct(a.exact_accuracy)} exact`]);
+                if (state.plan.kind === 'audit') stats.push([String(s.qa_flags), 'evidence flags', `${s.needs_review} row(s) need review`]);
+                $('summary').innerHTML = stats.map(([v, l, sub]) => `<div class="stat"><span class="v">${esc(v)}</span><span class="l">${esc(l)}</span><span class="s">${esc(sub)}</span></div>`).join('');
+                $('summary').classList.add('show');
+                $('run-status').textContent = 'Done';
+            },
+            results(d) {
+                const box = $('downloads');
+                box.innerHTML = '';
+                const slug = (d.job || 'job') + '-' + new Date().toISOString().slice(0, 16).replace(/[:T]/g, '');
+                const json = Object.assign(document.createElement('button'), { className: 'secondary', textContent: 'Download JSON' });
+                json.onclick = () => AutoData.download(`${slug}.json`, JSON.stringify(d, null, 2));
+                const csv = Object.assign(document.createElement('button'), { className: 'secondary', textContent: 'Download CSV' });
+                csv.onclick = () => AutoData.download(`${slug}.csv`, toCsv(d.rows), 'text/csv');
+                box.append(json, csv);
+                box.classList.add('show');
+            },
+            saved(d) {
+                $('downloads').append(Object.assign(document.createElement('span'), { className: 'path', textContent: `Saved to ${d.folder}` }));
+            },
+        };
+
+        function toCsv(rows) {
+            const cols = [...new Set(rows.flatMap(r => Object.keys(r)))];
+            const cell = (v) => { const s = String(v ?? ''); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+            return [cols.join(','), ...rows.map(r => cols.map(c => cell(r[c])).join(','))].join('\n');
+        }
+
+        $('start-btn').addEventListener('click', async () => {
+            if (state.running) return;
+            state.running = true;
+            refreshStart();
+            ['notices', 'results', 'downloads', 'summary'].forEach(id => { $(id).innerHTML = ''; $(id).classList.remove('show'); });
+            $('run-status').textContent = 'Starting…';
+            delete $('run-status').dataset.hint;
+            const rows = state.rows.filter(r => Object.values(r).some(v => String(v).trim()));
+            const body = { job: state.job.name, model: $('model-select').value, rows,
+                           fields: state.fields.filter(f => f.on).map(({ key, label, description }) => ({ key, label, description })) };
+            if (state.job.source === 'browser') body.config = AutoData.config.get();
+            try {
+                await AutoData.stream('/api/run', body, (type, data) => handlers[type] && handlers[type](data));
+            } catch (err) {
+                addNotice(err.message || 'Connection error', 'error');
+                $('run-status').textContent = 'Stopped';
+            } finally {
+                state.running = false;
+                refreshStart();
+                if ($('run-status').textContent.startsWith('Running')) $('run-status').textContent = 'Stopped';
+            }
+        });
+
+        loadModels();
+        loadJobs().catch(e => addNotice('Could not load jobs: ' + e.message, 'error'));
+    </script>
+</body>
+</html>

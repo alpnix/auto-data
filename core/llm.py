@@ -1,5 +1,5 @@
 """
-LLM access shared by the setup agent and the research pipeline.
+LLM access shared by the data agent (agents/harness) and the setup agent (agents/setup).
 
 Three provider families are supported behind one tiny interface:
   anthropic  Claude via the official Anthropic SDK, authenticated with ANTHROPIC_API_KEY

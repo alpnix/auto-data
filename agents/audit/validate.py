@@ -7,11 +7,16 @@ Checks on one coded row, in the two kinds the workbook's Read Me asks for.
   evidence_flags   problems with the evidence itself: quotes not found verbatim on any page
                    the agent fetched, or URLs it never fetched. These are not re-asked; the
                    row is marked Needs review and each flag is added to notes as "[QA] ...".
+  make_finalize    the college-audit job's post-processing: final workbook row + both checks.
+
+Every check only looks at the columns present in the row, so a run that collects a subset of
+the codebook (or adds its own fields) is checked on what it actually collected.
 """
 
 import re
 import unicodedata
-from typing import Dict, List
+from datetime import date
+from typing import Callable, Dict, List
 
 ENUM_SINGLE = ("coding_status", "racial_language", "outreach_first_gen", "outreach_low_income",
                "outreach_rural", "outreach_race_ethnicity", "high_touch", "affordability_promise",
@@ -54,11 +59,47 @@ def format_errors(row: Dict, keys: List[str], allowed: Dict[str, List[str]]) -> 
         errors.append("named_groups must be N/A unless racial_language is Named group(s)")
 
     for prefix, key in OUTREACH.items():
+        if "outreach_url" not in row:
+            break
         coded_yes = row.get(key) in ("Yes", "Unclear")
         in_urls = f"{prefix}:" in str(row.get("outreach_url", ""))
         if coded_yes and not in_urls:
             errors.append(f"outreach_url needs a '{prefix}: <url>' entry because {key} = {row.get(key)}")
     return errors
+
+
+# ── final row ────────────────────────────────────────────────────────────────
+
+IDENTITY = ("institution_id", "institution_name", "state")
+RUN_META = ("coder", "audit_date", "pages_consulted")
+
+
+def make_finalize(output_columns: List[str], allowed: Dict[str, List[str]]) -> Callable:
+    """finalize(college, answers, pages, consulted, model) -> (row, checks) for the given columns:
+    strings only, identity restored, run metadata filled in, then the format and evidence checks;
+    any problem turns Complete into Needs review and is written into notes."""
+    def finalize(college: Dict, answers: Dict, pages: Dict[str, str], consulted: List[str], model: str):
+        row = {k: " ".join(str(answers.get(k, "")).split()) for k in output_columns}
+        row.update({k: college.get(k, "") for k in IDENTITY if k in row})
+        if "admissions_url" in row:
+            row["admissions_url"] = row["admissions_url"] or college.get("admissions_url", "")
+        if "coder" in row:
+            row["coder"] = f"LLM: {model} (data agent)"
+        if "audit_date" in row:
+            row["audit_date"] = date.today().isoformat()
+        if "pages_consulted" in row:
+            row["pages_consulted"] = "; ".join(consulted) or "N/A"
+        if "notes" in row and not row["notes"]:
+            row["notes"] = "N/A"
+        errors = format_errors(row, output_columns, allowed)
+        flags = evidence_flags(row, pages)
+        if (errors or flags) and row.get("coding_status") == "Complete":
+            row["coding_status"] = "Needs review"
+        if (errors or flags) and "notes" in row:
+            notes = "" if row["notes"] in ("", "N/A") else row["notes"] + " "
+            row["notes"] = notes + " ".join(flags + [f"[QA] Format: {e}" for e in errors])
+        return row, {"format_errors": errors, "qa_flags": flags}
+    return finalize
 
 
 # ── evidence ─────────────────────────────────────────────────────────────────

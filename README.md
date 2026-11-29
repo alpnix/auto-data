@@ -21,19 +21,23 @@ Two jobs, both from C2i studies, ship today:
 
 | Job | What it collects | Rows | Checked by |
 |---|---|---|---|
-| **Research** | Facts about any list of people or institutions, defined by a CSV and plain-English instructions: a faculty member's PhD, rank, email, departments | 99 Amherst College faculty (`data/faculty/`) | Comparison with the values already in the dataset: exact match, or a close match when token F1 is at least 0.5 |
-| **Audit** | Coded judgments against C2i's codebook (racial language, targeted outreach, fly-in programs, affordability promises, no-loan and need-blind policies), each backed by a word-for-word quote | 78 selective colleges (`data/college_audit/`) | The codebook's format rules, plus quotes and URLs that must match pages the agent opened. There is no human answer key yet |
+| **Research** | Facts about any list of people or institutions, defined by a CSV and plain-English instructions: a faculty member's PhD, rank, email, departments | 99 Amherst College faculty (`jobs/faculty/`) | Comparison with the values already in the dataset: exact match, or a close match when token F1 is at least 0.5 |
+| **Audit** | Coded judgments against C2i's codebook (racial language, targeted outreach, fly-in programs, affordability promises, no-loan and need-blind policies), each backed by a word-for-word quote | 78 selective colleges (`jobs/college-audit/`) | The codebook's format rules, plus quotes and URLs that must match pages the agent opened. There is no human answer key yet |
 
-A new C2i question becomes a new job, not a new agent. Examples: financial aid during COVID, test-optional admissions, dining options, esports programs. Each one needs a dataset and a job definition.
+A new C2i question becomes a new job, not a new agent. Examples: financial aid during COVID, test-optional admissions, dining options, esports programs. Each one needs a dataset and a job definition (see [Defining a job](#defining-a-job)).
+
+The same agent runs everywhere: the web app, `python -m agents.run` for one job, and `python -m agents.bench` to compare models.
 
 **Latest results** (research job, 20 Amherst faculty, 177 scored fields per model, one run each):
 - Claude Opus 5.5 was the most accurate: 88% correct at $0.078 per person.
 - Claude Haiku 5.5 reached 84% at $0.0092 per person, about an eighth of the cost.
 - Full results are on the [overview page](https://auto-data-c2i.vercel.app). Every earlier run is logged in [`docs/research-log.md`](docs/research-log.md).
 
-**Try it online:** [auto-data-c2i.vercel.app](https://auto-data-c2i.vercel.app) hosts the web app for the research job.
-- Bring your own keys in the *API keys* step on the Setup page: a language model provider and a web search provider, e.g. Anthropic plus Serper. They stay in your browser and are sent only with your own requests.
-- The demo runs up to 3 rows per run, keeps documents in memory, and returns results as a download.
+**Try it online:** [auto-data-c2i.vercel.app/try](https://auto-data-c2i.vercel.app/try) runs either job, or one of your own.
+- Bring your own keys in step 01: a language model provider and a web search provider, e.g. Anthropic plus Serper. They stay in your browser and are sent only with your own requests.
+- Pick a job, keep or change its rows (e.g. your list of colleges) and the fields to collect (tick the codebook fields you want, or add your own), and watch each row round by round.
+- Or pick *Your own job*: upload a CSV and plain-English instructions, and the setup agent drafts the job on the same page.
+- The demo runs up to 3 rows per run (1 college for the audit) and returns results as a download.
 - For everything else, run it yourself (below).
 
 ---
@@ -45,26 +49,29 @@ pip install -r requirements.txt
 cp .env.example .env          # fill in the keys you need (see below)
 ```
 
-**Run the agent on a job**
-
-```bash
-python -m agents.bench --task research --models claude-haiku-5-5 --limit 3    # 3 faculty, one model
-python -m agents.bench --task audit --models claude-haiku-5-5 --ids C001      # one college
-python -m agents.bench --task both --workers 6 --publish                      # compare the default 6 models; updates the site
-python -m unittest tests.test_harness                                         # offline tests (fake model, no network)
-```
-
-**Web app** (research job, interactive)
+**Web app**
 
 ```bash
 python app.py                 # http://localhost:8080
 ```
 
-1. **`/setup`**: drop your CSV and instruction text, pick a model, click *Generate*. Review the generated config, then *Apply & Save* (writes `config/pipeline_config.py`).
-2. **`/research`**: pick a model and *Start*. Progress streams live; results land in `results/research/<timestamp>/`.
-3. **`/vectordb`**: browse what was stored (documents per dataset and row) and try semantic searches against it.
+- **`/try`** (*try the agent*): pick one of C2i's jobs, or *Your own job*: upload a CSV and plain-English instructions and the setup agent drafts the job (rows, fields to collect, starting searches, and an answer key from any filled-in values) on the same page. Then keep or edit the rows and fields, pick a model and *Start*. Each row streams round by round: the answers so far with their confidence, answer-key matches, the coding status and evidence flags (audit), and the pages read. Results land in `results/runs/<timestamp>_<job>/`. Your own job is kept in your browser and sent with each run.
 
-The repo ships with a working `config/pipeline_config.py` for the sample faculty dataset in `data/faculty/`, so step 2 works immediately.
+**Command line**
+
+```bash
+python -m agents.run --list                                          # the built-in jobs
+python -m agents.run --job college-audit --ids C001,C014             # two colleges; writes the coded workbook too
+python -m agents.run --job college-audit --limit 10 --fields need_blind,need_blind_url,no_loan
+python -m agents.run --job faculty --limit 5 --model deepseek.v3.2
+python -m agents.run --job college-audit --resume results/runs/<run>  # continue, skipping finished rows
+
+python -m agents.bench --task research --models claude-haiku-5-5 --limit 3    # compare models: 3 faculty
+python -m agents.bench --task audit --models claude-haiku-5-5 --ids C001      # one college
+python -m agents.bench --task both --workers 6 --publish                      # the default 6 models; updates the site
+
+python -m unittest tests.test_harness tests.test_jobs tests.test_setup         # offline tests (fake model, no network)
+```
 
 ### Environment variables
 
@@ -87,16 +94,16 @@ DEEPSEEK_API_KEY=...
 OPENAI_API_KEY=...
 ```
 
-The web app's model dropdowns only list models whose credentials are present. Keys entered in the *API keys* step on the Setup page are stored in your browser and override `.env` for your requests.
+The web app's model dropdowns only list models whose credentials are present. Keys entered in the *API keys* step of `/try` are stored in your browser and override `.env` for your requests.
 
 ### Hosted demo (Vercel)
 
-`scripts/deploy_vercel.sh` deploys the web app as a bring-your-own-key demo (`VERCEL_PROJECT=<name>` to deploy your own copy; needs the Vercel CLI, logged in). It deploys a clean copy of the app with `deploy/requirements-vercel.txt` (no torch or Milvus) and `deploy/vercel.json`, never `.env`, and sets no server-side keys. On Vercel (`VERCEL=1`; force it locally with `AUTO_DATA_HOSTED=1`) the app runs in hosted mode:
+`scripts/deploy_vercel.sh` deploys the web app as a bring-your-own-key demo (`VERCEL_PROJECT=<name>` to deploy your own copy; needs the Vercel CLI, logged in). It deploys an allow-listed copy of the app (the agent, the jobs and their data files) with `deploy/requirements-vercel.txt` (no boto3 or openpyxl) and `deploy/vercel.json`, never `.env`, and sets no server-side keys. On Vercel (`VERCEL=1`; force it locally with `AUTO_DATA_HOSTED=1`) the app runs in hosted mode:
 
 - only keys sent by the visitor's browser are used, never server environment variables or AWS roles; Bedrock needs a Bedrock API key;
-- the config generated on `/setup` is kept in the visitor's browser and parsed as data (`parse_config_source`), never executed;
-- runs are capped at 3 entities and about 240 s (Vercel Hobby functions stop at 300 s);
-- documents are ranked by BM25 keyword match in memory (`agents/research/memory_store.py`) instead of embeddings in Milvus, `/vectordb` is disabled, and results come back as JSON/CSV downloads instead of files under `results/`.
+- *your own job* is kept in the visitor's browser and parsed as data (`parse_config_source`), never executed; jobs from the browser can't attach code (checks are only for built-in jobs);
+- runs are capped at 3 rows (1 college for the audit), and no round starts that would not finish within about 240 s (Vercel Hobby functions stop at 300 s);
+- results come back as JSON/CSV downloads instead of files under `results/`.
 
 ---
 
@@ -111,18 +118,32 @@ Code does all the searching and page fetching, so every model gets identical too
 4. Merge: each field keeps its most confident value, and a "not found" never replaces a value found earlier.
 5. Stop when every required field is at least 0.8 confident (for the audit, every quote and URL must also check out against fetched pages), or when the budget runs out. A "not found" answer only counts from round 2 on.
 
-**Budgets** (per row, set in `agents/harness/task.py`):
+**Budgets** (per row, set in each job's `job.json`):
 - **Research:** 3 rounds, 10 pages.
 - **Audit:** 5 rounds, 25 pages.
 - **Both:** a $0.50 cost cap. It is checked after each round, so the last round can go over it.
 
 ### Defining a job
 
-A job is plain data (`Task` in `agents/harness/task.py`): rows, fields (`FieldSpec`, with allowed values for coded fields), instructions, starting searches and URLs, a `Budget`, an optional answer key, and optional checks.
-- **`research_task`** reads rows and answer keys from a CSV whose headers match the config's field labels (default `data/faculty/faculty_dataset_100.csv`), or from `config/pipeline_config.py`.
-- **`audit_task`** reads the workbook, its drop-down lists and the codebook (`data/college_audit/instructions.md`). It reuses `agents/audit/validate.py` for the format and evidence checks.
+A job is one self-contained folder of plain files under `jobs/<name>/`, loaded by `agents/harness/jobs.py` into a `Task` (`agents/harness/task.py`). **To add a job, add a folder; no Python changes.** [`jobs/README.md`](jobs/README.md) is the how-to, with every `job.json` key.
 
-To add a job, write a function that returns a `Task` for your dataset and wire it into `agents/bench/__main__.py`.
+```
+jobs/<name>/
+  job.json         title, summary, rows (dataset + input columns), fields, starting searches and URLs,
+                   budget, answer key, and optionally the name of built-in checks
+  instructions.md  the instructions the agent works under
+  <dataset>        the rows: .csv, .xlsx or .json
+  <answer key>     optional: known values, in the dataset's own columns or a separate .csv/.xlsx/.json
+  context/*.md     optional reference material, appended to the instructions in file-name order
+  fields.json      optional: the fields, when there are too many for job.json
+```
+
+Without a `fields` list, every dataset column that isn't an input becomes a field, and its filled-in values become the answer key. A folder that fails to load is skipped with a warning; the other jobs still load. Files named in `job.json` must be inside the job's folder.
+
+- **`jobs/faculty/`** reads its rows and answer key from `faculty_dataset_100.csv`.
+- **`jobs/college-audit/`** uses the C2i codebook (`instructions.md`) as its instructions, and the fields, allowed values and colleges exported from `workbook.xlsx` (`python -m agents.audit.workbook` rewrites `fields.json` and `colleges.csv` after the workbook changes). Its checks (`agents/audit/checks.py`, `validate.py`) build the workbook row, check formats and allowed values, and require every quote and URL to match a page the agent opened. Checks are the one place a job uses code: a job file can only name them.
+
+To make the agent better at a job, add Markdown to its `context/` folder (worked examples, notes on hard cases, glossaries); no code changes. A run can override a job's rows and fields: on `/try`, with `python -m agents.run --ids/--limit/--fields`, or with `load_job(name, rows=..., fields=...)`. Checks only look at the columns a run actually collects.
 
 ### Comparing models
 
@@ -136,7 +157,7 @@ To add a job, write a function that returns a `Task` for your dataset and wire i
 |---|---|---|
 | `--task` | `both` | `research`, `audit` or `both` |
 | `--models` | 6 models (below) | comma-separated ids from `MODEL_CONFIGS` in `core/llm.py` |
-| `--limit` / `--csv` | `20` / faculty CSV | research rows to run, and where they and their answer keys come from (`--csv ''` uses the config) |
+| `--limit` | `20` | research rows to run (the first N of `jobs/faculty`) |
 | `--ids` | `C001,C002,C003` | audit colleges |
 | `--workers` | `1` | models run in parallel (rows stay sequential within a model) |
 | `--publish` | off | also write `static/benchmark/latest.json`, which the overview page renders |
@@ -160,142 +181,53 @@ leaderboard.md                   the same, as tables
 
 ## Earlier implementations
 
-The two jobs were first built as separate programs. Both are still in the repo, and the web app still uses the first one. The shared loop above replaced them for running and comparing models.
-
-### Web app pipeline (research job)
-
-What `/research` runs today: a fixed search → scrape → vector store → extraction pipeline, configured by `config/pipeline_config.py`.
-
-#### How a run works
-
-For each entity in `TARGET_ENTITIES`:
-
-| Step | What happens | Where |
-|---|---|---|
-| 1. Query | Fill `SEARCH_QUERY_TEMPLATES` placeholders with the entity's fields | `pipeline.generate_search_queries` |
-| 2. Search | Serper, falling back to Google CSE; 3 results per query | `pipeline.search` |
-| 3. Scrape | Fetch full pages for profile / site-specific hits (max 5 per entity), skip PDFs and file dumps | `pipeline.scrape_content` |
-| 4. Store | Embed snippets and pages with BGE-small and replace the entity's previous documents in the local Milvus (tagged by dataset + entity) | `pipeline.store_in_vector_db` → `vectordb.VectorStore` |
-| 5. Extract | One vector query per field → deduplicated context → one LLM call → JSON with per-field confidence | `pipeline.extract_entity_info` |
-| 6. Retry | Fields that came back empty or low-confidence get a second, focused retrieval + LLM pass (no new web searches) | `pipeline.vdb_retry_missing_fields` |
-| 7. Score | If ground truth exists for the entity, exact match and token F1 per field | `evaluation.Evaluator` |
-| 8. Save | JSON, CSV, sources, stats, summary | `results.ResultsManager` |
-
-#### Vector store
-
-A local [Milvus](https://milvus.io) server (milvus-lite) holds every snippet and page the pipeline collects, in the `research_data` collection: one row per document with `dataset`, `entity_id`, `text`, `url`, `query_type` and a 384-d BGE-small embedding, exact (FLAT) cosine search.
-
-- `python app.py` starts it on `127.0.0.1:19530` with data in `data/vectordb/`, and stops it on exit. If a Milvus server is already listening there, the app uses it instead. To run it yourself: `python -m milvus_lite server --data-dir data/vectordb --host 127.0.0.1`.
-- It runs as a separate process on purpose: milvus-lite (faiss) and PyTorch each bundle an OpenMP runtime, and loading both in one process segfaults on macOS (`OMP: Error #179`).
-- Re-running an entity replaces its documents; a run that finds nothing keeps the old ones.
-- **Browse it** at `/vectordb` (entities, stored documents, semantic search, delete an entity), or in **Attu**, the Milvus GUI: `docker run -d --name attu -p 8000:3000 zilliz/attu:v3.0.1`, open http://localhost:8000, create a local admin, then *Add Connection* → `host.docker.internal:19530`, auth *None*. Attu's cluster *Overview* page shows a metrics error with milvus-lite; *Explorer* (schema, data, search) works.
-- Point `MILVUS_URI` at any other Milvus (e.g. Docker standalone) to use that instead; `MILVUS_DATA_DIR` changes where the local server keeps its data.
-- If Milvus or the embedding model can't be loaded, a run falls back to the in-memory keyword store and says so in the UI.
-
-#### config/pipeline_config.py contract
-
-The generated file must define:
-
-```python
-DATASET_NAME, DATASET_DESCRIPTION          # strings
-ENTITY_SCHEMA  = {"primary_field": "name", "fields": ["name", "institution"]}
-TARGET_ENTITIES = [{"name": ..., "institution": ...}, ...]
-EXTRACTION_FIELDS = [{"key": "phd", "label": "PhD", "description": ..., "example": ...}, ...]
-SEARCH_QUERY_TEMPLATES = ["{{name}} {{institution}} profile", ...]
-def get_extraction_prompt(entity: dict, context: str) -> str: ...
-GROUND_TRUTH = {"<primary value>": {"<field key>": "<expected>", ...}, ...}
-```
-
-`EXTRACTION_FIELDS` keys, the JSON keys requested by `get_extraction_prompt`, and `GROUND_TRUTH` keys must all match. The setup agent enforces the data-bearing sections (entities, schema, fields, ground truth) in code after the LLM has drafted the rest, and appends any section the model left out.
-
-#### Output
-
-```
-results/research/<timestamp>/
-  full_results.json     everything, including every source document
-  extracted_data.json   entity + extracted fields only
-  entity_data.csv       one row per entity
-  sources.txt           unique URLs per entity
-  stats.json            counts, searches, timing
-  SUMMARY.txt           readable recap
-```
-
-### Claude-only audit command (audit job)
-
-`python -m agents.audit` codes colleges with Claude and Anthropic's server-side `web_search` and `web_fetch` tools, so it only works with Claude models. It follows the workbook's own *Read Me* plan:
-
-```bash
-python -m agents.audit --limit 3                          # first 3 colleges
-python -m agents.audit --ids C001,C014 --model claude-sonnet-5-5
-python -m agents.audit --resume results/audit/<run>       # continue / retry failures
-```
-
-1. **One college per call.** The instructions are the system prompt (cached across colleges). The college's prefilled row (`institution_id`, `institution_name`, `state`, `admissions_url`) is the task.
-2. **Browsing.** Claude uses Anthropic's server-side `web_search` and `web_fetch` tools. Each fetched page is capped at about 6K tokens, with at most 30 fetches and 12 searches per request, to keep context and cost bounded.
-3. **Structured return.** The reply is the Section 10 JSON object. Values outside the drop-down lists, blank fields, malformed thresholds or dates, and `Unclear` with `Complete` are sent back once for repair.
-4. **Evidence QA.** Every quote must appear verbatim on a page the agent actually fetched, and every URL field must be a fetched page. Failures are not rewritten. The row becomes `Needs review` and each problem is appended to `notes` as `[QA] …`. `pages_consulted` is filled from the real fetch log, not from the model.
-5. **Human review.** As the Read Me says: review every `Needs review` / `Could not access` row and a ~20% sample of `Complete` rows. Never give the agent the human coder sheet.
-
-Output per run, in `results/audit/<timestamp>/`:
-
-```
-rows/<institution_id>.json             row, token usage, QA flags, fetched URLs (resume skips these)
-coded.csv                              all rows, columns in workbook order
-workbook_coded.xlsx                    workbook copy with codes filled in
-```
-
-The `.xlsx` copy loses the workbook's drop-downs (openpyxl can't preserve that Excel extension). The original `data/college_audit/workbook.xlsx` is never modified. To keep the drop-downs, paste `coded.csv` into the original.
-
-Default model: `claude-haiku-5-5` (cheapest). `--model claude-sonnet-5-5` or `claude-opus-5-5` apply the nuanced rules more reliably at higher cost. The CLI prints a per-college token count and cost estimate. Run a pilot before a full run.
+The two jobs were first built as separate programs, and both were removed once the shared agent ran them in the web app as well. They are in the git history (before the `feat/one-agent` merge):
+- **A fixed web-app pipeline for the research job:** search → scrape → a local Milvus vector store (BGE embeddings) → one retrieval-augmented extraction call per row, plus one retry. It stored each page as one document of at most 5,000 characters, so retrieval chose which pages the model saw, not which passages. With Claude Haiku 5.5 it reached 63% on 3 faculty, against 84% on 20 faculty for the agent.
+- **A Claude-only audit command:** one conversation per college with Anthropic's server-side `web_search` and `web_fetch` tools. Its checks and workbook code live on in `agents/audit/` for the audit job.
 
 ---
 
 ## Project layout
 
 ```
-app.py                     Flask web app: overview page + the research job's interactive UI (routes in its docstring)
+app.py                     Flask web app: overview + the Try page (routes in its docstring)
 
 core/                      shared LLM access
-  llm.py                   model registry (Bedrock, Claude, OpenAI-compatible), clients, chat_text / chat_json
+  llm.py                   model registry (Bedrock, Claude, OpenAI-compatible), clients, per-request keys
 
 agents/
-  research/                web app pipeline for the research job (earlier implementation)
-    setup_agent.py         CSV + instructions → config/pipeline_config.py (LLM drafts, code injects data)
-    pipeline.py            search → scrape → Milvus → RAG extraction → retry
-    vectordb.py            local Milvus: starts the milvus-lite server, BGE embeddings, store / search / browse
-    memory_store.py        per-run BM25 keyword store: the fallback when Milvus is unavailable (and when hosted)
-    config.py              load config/pipeline_config.py (or parse a submitted one as data) and read the entity schema
-    evaluation.py          exact-match and token-F1 scoring against ground truth
-    results.py             writes one results/research/<timestamp>/ folder per run
-  harness/                 the agent: one loop for every job
-    task.py                Task / FieldSpec / Budget; research_task (any CSV) and audit_task (C2i workbook)
-    tools.py               Serper search + page fetcher, cached per run
+  harness/                 the data agent: one loop for every job
     loop.py                rounds: search, read, answer with confidence, check; stop rule and merge rule
+    task.py                Task / FieldSpec / Budget: one run, as data
+    jobs.py                jobs/<name>/ -> Task, with row and field overrides; Setup configs -> jobs
+    tools.py               Serper (or Google CSE) search + page fetcher, cached per run
+    evaluation.py          exact-match and token-F1 scoring against an answer key
+    runs.py                run output: results/runs/<timestamp>_<job>/ (run.json, rows.csv, coded workbook)
+  run.py                   python -m agents.run: one job, one model, from the command line
   bench/
-    __main__.py            python -m agents.bench: run the agent on jobs with one or more models, score, leaderboard, site snapshot
-  audit/                   Claude-only audit command (earlier implementation); validate.py and workbook.py are shared with the audit job
-    __main__.py            CLI: select colleges, run, resume, write outputs, cost estimate
-    coder.py               one college = one Claude conversation with web_search + web_fetch
-    validate.py            allowed-value / format checks and evidence QA (quotes, URLs)
-    workbook.py            read colleges + drop-down lists from the workbook, write coded copies
+    __main__.py            python -m agents.bench: the jobs with several models, scores, leaderboard, site snapshot
+  setup/                   "your own job": CSV + instructions -> a job (returned as config text, never saved)
+    setup_agent.py         the LLM drafts, code injects the data-bearing sections
+    config.py              load that config, or parse a submitted one as data (never executed)
+  audit/                   the college audit's code
+    checks.py              the "college_audit" checks a job can name
+    validate.py            final row, allowed-value / format checks and evidence QA (quotes, URLs)
+    workbook.py            the C2i workbook: export the job's fields + colleges, write coded copies
 
-config/
-  pipeline_config.py       research job's generated config (entities, fields, templates, prompt, ground truth)
+jobs/                      one folder per job, with its own data (README.md: how to add one)
+  faculty/                 job.json, instructions.md, faculty_dataset_100.csv (rows + answer key), source-brief.txt
+  college-audit/           job.json, instructions.md (C2i codebook), workbook.xlsx, fields.json + colleges.csv
+                           (exported from the workbook), context/
 
-data/
-  faculty/                 sample CSV + instructions behind the shipped research config
-  vectordb/                Milvus data (git-ignored), created on first start
-  college_audit/           C2i codebook: instructions.md (system prompt) + workbook.xlsx (78 colleges, codebook, lists)
-
-tests/                     offline tests for the harness (python -m unittest tests.test_harness)
+tests/                     offline tests: the loop (test_harness), the job loader (test_jobs), own-job CSVs (test_setup)
 docs/research-log.md       dated history of every run (the site shows only the latest)
 NOTES.md                   design decisions for the harness and benchmark, with reasons
-scripts/                   research-run utilities (view_sessions.py, compare_results.py), deploy_vercel.sh
+scripts/deploy_vercel.sh   hosted demo deploy (allow-listed copy)
 deploy/                    hosted demo: requirements-vercel.txt (slim deps) + vercel.json
-templates/                 overview (research notes) + research UI pages
-static/                    shared CSS + auto-data.js (API keys card, streamed runs, browser-side config)
+templates/                 overview + try pages
+static/                    shared CSS + auto-data.js (API keys card, streamed runs, browser-side jobs)
   benchmark/latest.json    latest published benchmark, rendered by the overview page
-results/                   run outputs (git-ignored): research/, audit/, benchmark/<timestamp>/
+results/                   run outputs (git-ignored): runs/, benchmark/<timestamp>/
 ```
 
 Each module's docstring lists its components and what they do.
@@ -311,7 +243,7 @@ Each module's docstring lists its components and what they do.
 | `us.amazon.nova-micro-v1:0` | Bedrock | AWS | Cheapest; fine for extraction of short pages |
 | `us.amazon.nova-lite-v1:0` | Bedrock | AWS | Web app default |
 | `us.amazon.nova-pro-v1:0` | Bedrock | AWS | Stronger Nova tier |
-| `us.anthropic.claude-haiku-4-5-20251001-v1:0` | Bedrock | AWS | Recommended for the Setup page (writes clean configs) |
+| `us.anthropic.claude-haiku-4-5-20251001-v1:0` | Bedrock | AWS | Good at drafting *your own job* (clean configs) |
 | `us.anthropic.claude-sonnet-4-5-20250929-v1:0` | Bedrock | AWS | Marked *Legacy* by Bedrock: may refuse calls if unused for 30 days |
 | `deepseek.v3.2` | Bedrock | AWS | Open-weight; 81% in the benchmark at $0.013 per person |
 | `openai.gpt-oss-120b-1:0`, `openai.gpt-oss-20b-1:0` | Bedrock | AWS | OpenAI open-weight. 20b often stops after reasoning with no answer |
@@ -320,7 +252,7 @@ Each module's docstring lists its components and what they do.
 | `deepseek-chat` | DeepSeek | `DEEPSEEK_API_KEY` | Direct API |
 | `gpt-4o-mini`, `gpt-5-nano` | OpenAI | `OPENAI_API_KEY` | Direct API |
 
-The agent goes through `core/llm.py`, as does the web app pipeline; only the earlier audit command calls the Anthropic SDK directly, because it uses Anthropic's server-side tools. Add a model by appending to `MODEL_CONFIGS`, with a `price` (USD per 1M input and output tokens) so costs and the benchmark's cost cap work. Prices for the Bedrock open-weight models come from the AWS Price List API. OpenAI's GPT-5.x and GPT-6.x models are listed on Bedrock but need account access before they answer.
+Everything goes through `core/llm.py`. Add a model by appending to `MODEL_CONFIGS`, with a `price` (USD per 1M input and output tokens) so costs and the benchmark's cost cap work. Prices for the Bedrock open-weight models come from the AWS Price List API. OpenAI's GPT-5.x and GPT-6.x models are listed on Bedrock but need account access before they answer.
 
 ---
 
@@ -331,15 +263,13 @@ The agent goes through `core/llm.py`, as does the web app pipeline; only the ear
 | Dropdown shows "No models available" | No credentials in `.env` (`ANTHROPIC_API_KEY`, `AWS_PROFILE`, or a vendor key) |
 | `AccessDeniedException` from Bedrock | Enable the model in the Bedrock console for your region, or pick another model |
 | Empty or truncated generated config | Switch the setup model to Claude Haiku 4.5 or a direct Claude model |
-| Milvus errors after changing schema | Stop the app and delete `data/vectordb/` (or drop `research_data` in Attu) |
-| `milvus-lite server exited` on start | See `data/vectordb-server.log`; another process may hold `data/vectordb/LOCK` or port 19530 |
 | No search results | Check `SERPER_API_KEY`, or set the Google CSE pair |
 | Bedrock `ResourceNotFoundException: ... marked by provider as Legacy` | The model is being retired; pick an active one (Llama 3.3 70B and Bedrock Claude Sonnet 4.5 hit this) |
 | Many `fetch failed ... 403/405` | The site blocks automated page downloads (amherst.edu does); the agent falls back on search snippets |
 | A model scores near zero with blank answers | Look at `raw_reply` in its `runs/.../<row>.json`; some models (gpt-oss-20b) end with reasoning only |
-| Scores not shown on the dashboard | Entity's primary value must be a key in `GROUND_TRUTH` |
-| Audit: `AuthenticationError` | `ANTHROPIC_API_KEY` missing or still the placeholder in `.env` |
-| Audit: many `[QA] … not found verbatim` | Pages may be PDFs or render text differently; review those rows, or try a stronger `--model` |
+| No answer-key matches on `/try` | Only rows whose id is in the job's answer key are scored (for the faculty job, the name must match the CSV) |
+| Audit: many `[QA] … not found verbatim` | Pages may be PDFs (the fetcher skips them) or render text differently; review those rows, or try a stronger model |
+| Your own job is gone | It is kept in that browser's storage; a private window or cleared site data loses it. Draft it again, or save the drafted job text (*See the job the agent drafted*) |
 
 ---
 

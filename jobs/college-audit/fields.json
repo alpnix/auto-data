@@ -1,0 +1,268 @@
+{
+  "output_columns": [
+    "institution_id",
+    "institution_name",
+    "state",
+    "admissions_url",
+    "coding_status",
+    "coder",
+    "audit_date",
+    "racial_language",
+    "named_groups",
+    "racial_language_context",
+    "racial_language_quote",
+    "racial_language_url",
+    "outreach_first_gen",
+    "outreach_low_income",
+    "outreach_rural",
+    "outreach_race_ethnicity",
+    "outreach_url",
+    "outreach_quote",
+    "high_touch",
+    "program_name",
+    "program_audience",
+    "program_benefit",
+    "program_url",
+    "affordability_promise",
+    "tuition_threshold_usd",
+    "full_cost_threshold_usd",
+    "promise_scope",
+    "affordability_quote",
+    "no_loan",
+    "aid_year",
+    "affordability_url",
+    "need_blind",
+    "need_blind_scope",
+    "need_blind_url",
+    "pages_consulted",
+    "notes"
+  ],
+  "fields": [
+    {
+      "key": "admissions_url",
+      "label": "admissions_url",
+      "description": "URL of the official undergraduate admissions home page",
+      "required": false
+    },
+    {
+      "key": "coding_status",
+      "label": "coding_status",
+      "description": "Complete · Needs review · Could not access",
+      "allowed": [
+        "Complete",
+        "Needs review",
+        "Could not access"
+      ]
+    },
+    {
+      "key": "racial_language",
+      "label": "racial_language",
+      "description": "None located · Broad reference · Named group(s) · Unclear",
+      "allowed": [
+        "None located",
+        "Broad reference",
+        "Named group(s)",
+        "Unclear"
+      ]
+    },
+    {
+      "key": "named_groups",
+      "label": "named_groups",
+      "description": "Groups as worded by the college, ; -separated, or N/A"
+    },
+    {
+      "key": "racial_language_context",
+      "label": "racial_language_context",
+      "description": "One or more of: Class profile or statistics · Diversity, inclusion, or belonging statement · Outreach or visit program · Campus resources or organizations · Policy or legal statement · Other, or N/A",
+      "allowed": [
+        "Class profile or statistics",
+        "Diversity, inclusion, or belonging statement",
+        "Outreach or visit program",
+        "Campus resources or organizations",
+        "Policy or legal statement",
+        "Other",
+        "N/A"
+      ]
+    },
+    {
+      "key": "racial_language_quote",
+      "label": "racial_language_quote",
+      "description": "Verbatim, ≤ 40 words, or N/A"
+    },
+    {
+      "key": "racial_language_url",
+      "label": "racial_language_url",
+      "description": "URL or N/A"
+    },
+    {
+      "key": "outreach_first_gen",
+      "label": "outreach_first_gen",
+      "description": "Yes · Not located · Unclear",
+      "allowed": [
+        "Yes",
+        "Not located",
+        "Unclear"
+      ]
+    },
+    {
+      "key": "outreach_low_income",
+      "label": "outreach_low_income",
+      "description": "Yes · Not located · Unclear",
+      "allowed": [
+        "Yes",
+        "Not located",
+        "Unclear"
+      ]
+    },
+    {
+      "key": "outreach_rural",
+      "label": "outreach_rural",
+      "description": "Yes · Not located · Unclear",
+      "allowed": [
+        "Yes",
+        "Not located",
+        "Unclear"
+      ]
+    },
+    {
+      "key": "outreach_race_ethnicity",
+      "label": "outreach_race_ethnicity",
+      "description": "Yes · Not located · Unclear",
+      "allowed": [
+        "Yes",
+        "Not located",
+        "Unclear"
+      ]
+    },
+    {
+      "key": "outreach_url",
+      "label": "outreach_url",
+      "description": "FG: <url>; LI: <url>; RU: <url>; RE: <url> (only populations coded Yes/Unclear), or N/A"
+    },
+    {
+      "key": "outreach_quote",
+      "label": "outreach_quote",
+      "description": "FG: \"…\"; LI: \"…\" (same populations), or N/A"
+    },
+    {
+      "key": "high_touch",
+      "label": "high_touch",
+      "description": "None located · Fly-in or funded visit · Other high-touch program · Both · Unclear",
+      "allowed": [
+        "None located",
+        "Fly-in or funded visit",
+        "Other high-touch program",
+        "Both",
+        "Unclear"
+      ]
+    },
+    {
+      "key": "program_name",
+      "label": "program_name",
+      "description": "Official name(s), or N/A"
+    },
+    {
+      "key": "program_audience",
+      "label": "program_audience",
+      "description": "Grade level + population focus, or N/A"
+    },
+    {
+      "key": "program_benefit",
+      "label": "program_benefit",
+      "description": "Summary in ≤ 40 words, or N/A"
+    },
+    {
+      "key": "program_url",
+      "label": "program_url",
+      "description": "URL(s), or N/A"
+    },
+    {
+      "key": "affordability_promise",
+      "label": "affordability_promise",
+      "description": "None located · Tuition promise · Full-cost promise · Both · Unclear",
+      "allowed": [
+        "None located",
+        "Tuition promise",
+        "Full-cost promise",
+        "Both",
+        "Unclear"
+      ]
+    },
+    {
+      "key": "tuition_threshold_usd",
+      "label": "tuition_threshold_usd",
+      "description": "Whole number (e.g., 200000), No threshold, or N/A"
+    },
+    {
+      "key": "full_cost_threshold_usd",
+      "label": "full_cost_threshold_usd",
+      "description": "Whole number, No threshold, or N/A"
+    },
+    {
+      "key": "promise_scope",
+      "label": "promise_scope",
+      "description": "All eligible students · In-state or regional only · Other restriction · Unclear · N/A",
+      "allowed": [
+        "All eligible students",
+        "In-state or regional only",
+        "Other restriction",
+        "Unclear",
+        "N/A"
+      ]
+    },
+    {
+      "key": "affordability_quote",
+      "label": "affordability_quote",
+      "description": "Verbatim, ≤ 50 words, or N/A"
+    },
+    {
+      "key": "no_loan",
+      "label": "no_loan",
+      "description": "Yes · Partial · No · Not located · Unclear",
+      "allowed": [
+        "Yes",
+        "Partial",
+        "No",
+        "Not located",
+        "Unclear"
+      ]
+    },
+    {
+      "key": "aid_year",
+      "label": "aid_year",
+      "description": "e.g., 2026-27, or Not stated"
+    },
+    {
+      "key": "affordability_url",
+      "label": "affordability_url",
+      "description": "URL"
+    },
+    {
+      "key": "need_blind",
+      "label": "need_blind",
+      "description": "Yes · No · Not located · Unclear",
+      "allowed": [
+        "Yes",
+        "No",
+        "Not located",
+        "Unclear"
+      ]
+    },
+    {
+      "key": "need_blind_scope",
+      "label": "need_blind_scope",
+      "description": "Who it applies to, or N/A"
+    },
+    {
+      "key": "need_blind_url",
+      "label": "need_blind_url",
+      "description": "URL or N/A"
+    },
+    {
+      "key": "notes",
+      "label": "notes",
+      "description": "Prefixed by measure, e.g., [M4] …, or N/A",
+      "required": false
+    }
+  ]
+}

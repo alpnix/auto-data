@@ -7,11 +7,12 @@ __pycache__/
 .venv/
 venv/
 
-# Run artifacts (collected data and local vector store)
+# Run artifacts
 results/
 *.db
 data/vectordb/
 data/vectordb-server.log
+
 
 # Editors / OS
 .vscode/

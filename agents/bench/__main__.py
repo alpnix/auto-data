@@ -1,13 +1,14 @@
 """
-Benchmark LLMs on the shared data-agent harness (agents/harness/).
+Benchmark LLMs on the data agent (agents/harness/) with the built-in jobs: --task research runs
+jobs/faculty, --task audit runs jobs/college-audit.
 
   python -m agents.bench --task research --models us.amazon.nova-lite-v1:0 --limit 1     # smoke test
   python -m agents.bench --task both                                                     # default 6 models
   python -m agents.bench --task audit --ids C001 --models claude-haiku-5-5,deepseek.v3.2
   python -m agents.bench --task both --publish        # also write static/benchmark/latest.json for /benchmark
 
-Research is scored against GROUND_TRUTH from the config (exact match + token F1, the same
-Evaluator the web UI uses). The audit has no human answer key yet, so it is compared on cost,
+Research is scored against the faculty job's answer key (exact match + token F1, the same
+Evaluator the web app uses). The audit has no human answer key yet, so it is compared on cost,
 format errors, evidence (QA) flags and Unclear answers only.
 
 Writes results/benchmark/<timestamp>/:
@@ -29,9 +30,10 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 from agents.harness.loop import run_entity
-from agents.harness.task import ROOT, audit_task, is_missing, research_task
+from agents.harness.jobs import load_job
+from agents.harness.task import ROOT, is_missing
 from agents.harness.tools import WebTools
-from agents.research.evaluation import Evaluator
+from agents.harness.evaluation import Evaluator
 from core.llm import MODEL_CONFIGS, build_llm_client
 
 load_dotenv()
@@ -45,7 +47,8 @@ DEFAULT_MODELS = [
     "claude-sonnet-5-5",
     "claude-opus-5-5",
 ]
-FACULTY_CSV = ROOT / "data" / "faculty" / "faculty_dataset_100.csv"
+# Benchmark task -> built-in job (jobs/<name>/). The task name is the key the published snapshot uses.
+JOBS = {"research": "faculty", "audit": "college-audit"}
 SNAPSHOT = ROOT / "static" / "benchmark" / "latest.json"
 
 
@@ -141,10 +144,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--task", choices=["research", "audit", "both"], default="both")
     ap.add_argument("--models", default=",".join(DEFAULT_MODELS), help="comma-separated model ids (core/llm.py)")
-    ap.add_argument("--limit", type=int, default=20, help="research: first N entities")
-    ap.add_argument("--csv", type=Path, default=FACULTY_CSV,
-                    help="research: CSV with entity columns + answer-key columns (headers = field labels); "
-                         "use --csv '' to take entities from the config instead")
+    ap.add_argument("--limit", type=int, default=20, help="research: first N faculty from jobs/faculty")
     ap.add_argument("--ids", default="C001,C002,C003", help="audit: comma-separated institution_ids")
     ap.add_argument("--out", type=Path, help="output folder (default results/benchmark/<timestamp>)")
     ap.add_argument("--workers", type=int, default=1, help="models run in parallel (entities stay sequential per model)")
@@ -159,9 +159,9 @@ def main():
         sys.exit(f"Unknown model(s): {unknown}. Add them to MODEL_CONFIGS in core/llm.py.")
     tasks = []
     if args.task in ("research", "both"):
-        tasks.append(research_task(limit=args.limit, csv_path=args.csv if str(args.csv) not in ("", ".") else None))
+        tasks.append(load_job(JOBS["research"], limit=args.limit))
     if args.task in ("audit", "both"):
-        tasks.append(audit_task(ids=[i.strip() for i in args.ids.split(",")]))
+        tasks.append(load_job(JOBS["audit"], ids=[i.strip() for i in args.ids.split(",")]))
 
     started = datetime.now()
     out = args.out or ROOT / "results" / "benchmark" / started.strftime("%Y%m%d_%H%M%S")
