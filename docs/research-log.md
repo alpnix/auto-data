@@ -123,6 +123,34 @@ This run is what the overview page shows. It cost $5.89.
 - All 18 rows ended as "Needs review".
 - Opus went over the $0.50 cap. The cap is checked after each round, so the last round can overshoot it.
 
+## 2026-11-28 · Stop threshold 0.9 instead of 0.8 (six models, same sample)
+
+- **Setup:** the six-model comparison above, rerun with `--confident 0.9`. Same models, 20 faculty, colleges C001–C003, `--workers 6`. Not published to the site. Cost $5.87; raw output in `results/benchmark/20261128_221127_conf0.9/`.
+- **Each round's merged answers, confidence, cost and time are now saved in `rounds_log`.** This lets us replay the 0.8 stop inside the 0.9 run and measure the threshold effect with no noise between runs.
+- **Result: the threshold changed nothing.**
+  - Replay: 0 of 138 entity runs went past the point where 0.8 would have stopped.
+  - 5 research runs reached 0.8 on every field but not 0.9. In all 5 the model asked for no more searches or pages, so the loop ended in that same round, labelled `nothing_left` instead of `confident`.
+  - 2 audit runs reached 0.8 but also had failed evidence checks, so they would not have stopped at 0.8 either.
+- **Why it has no effect:**
+  - The threshold is a stopping rule in our code; the model is never told the number.
+  - Most runs end because the model stops asking for searches (about 90% of research stops at either threshold).
+  - DeepSeek V3.2 and Nova Pro never gave a confidence between 0.8 and 0.9 in the 0.8 run.
+- **Differences between the two whole runs are noise (search results and sampling), not the threshold:**
+
+| Model | Correct, 0.8 → 0.9 | Cost / person | Time / person | Rounds |
+|---|---|---|---|---|
+| Claude Opus 5.5 | 155 → 156 of 177 | $0.078 → $0.071 | 13.7 → 11.9 s | 2.5 → 2.35 |
+| Claude Haiku 5.5 | 148 → 153 of 177 | $0.0092 → $0.0085 | 15.9 → 14.7 s | 2.8 → 2.6 |
+| DeepSeek V3.2 | 144 → 141 of 177 | $0.013 → $0.014 | 16.1 → 21.3 s | 2.25 → 2.45 |
+| Claude Sonnet 5.5 | 144 → 140 of 177 | $0.026 → $0.024 | 10.2 → 9.4 s | 1.35 → 1.15 |
+| Nova Pro | 134 → 129 of 177 | $0.010 → $0.0098 | 10.2 → 9.3 s | 1.65 → 1.5 |
+| gpt-oss-120b | 127 → 128 of 177 | $0.0049 → $0.0049 | 10.3 → 9.7 s | 1.3 → 1.3 |
+
+- **The audit moved more between runs, also as noise:**
+  - Sonnet: $0.24 → $0.31 per college; Unclear 2 → 7.
+  - Opus: Unclear 11 → 1, QA flags 6 → 0. It hit the cost cap on all 3 colleges in both runs.
+- **Takeaway:** run-to-run noise is about ±5 fields of 177 per model, so the Haiku/DeepSeek/Sonnet ordering isn't stable. To make the threshold matter, tell the model the number in `PROTOCOL`. That is a separate experiment.
+
 ## 2026-11-29 · Retrieval removed: the agent loop beat the RAG pipeline
 
 The research job used to run a fixed retrieval (RAG) pipeline: search, scrape, store pages in a Milvus vector store, retrieve, then one extraction call per person. The agent loop replaced it in PR #4, and the web app no longer does any retrieval. The same 3 Amherst faculty (Couvares, Del Moral, Dhingra) were run through both with Claude Haiku 5.5 and scored against the same answer key:
