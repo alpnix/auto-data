@@ -5,10 +5,10 @@
   "kind": "audit",
   "row_label": "college",
   "instructions": [
-    "../../data/college_audit/instructions.md"
+    "instructions.md"
   ],
   "rows": {
-    "file": "../../data/college_audit/colleges.csv",
+    "file": "colleges.csv",
     "id": "institution_id"
   },
   "fields": "fields.json",

@@ -113,7 +113,7 @@ def write_outputs(path: Path, coded: Dict[str, Dict], out_dir: Path) -> Dict[str
 # ── export for the college-audit job (jobs/college-audit/) ───────────────────
 
 ROOT = Path(__file__).resolve().parents[2]
-AUDIT_DATA = ROOT / "data" / "college_audit"
+AUDIT_DATA = ROOT / "jobs" / "college-audit"   # the workbook, codebook and exported rows live with the job
 JOB_DIR = ROOT / "jobs" / "college-audit"
 # Output columns the code fills in (identity, run metadata, fetch log); the model never sees them as fields.
 FILLED_BY_CODE = ("institution_id", "institution_name", "state", "coder", "audit_date", "pages_consulted")
@@ -131,7 +131,7 @@ def field_descriptions(instructions: str) -> Dict[str, str]:
 def export_job(workbook: Path = AUDIT_DATA / "workbook.xlsx", instructions: Path = AUDIT_DATA / "instructions.md",
                job_dir: Path = JOB_DIR) -> Dict[str, Path]:
     """Workbook -> jobs/college-audit/fields.json (model fields, allowed values, descriptions) and
-    data/college_audit/colleges.csv (the prefilled rows). Re-run after editing the workbook."""
+    jobs/college-audit/colleges.csv (the prefilled rows). Re-run after editing the workbook."""
     keys, allowed = field_keys(workbook), load_allowed(workbook)
     descriptions = field_descriptions(instructions.read_text())
     fields = []

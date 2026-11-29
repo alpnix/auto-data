@@ -8,7 +8,7 @@
     "instructions.md"
   ],
   "rows": {
-    "file": "../../data/faculty/faculty_dataset_100.csv",
+    "file": "faculty_dataset_100.csv",
     "columns": {
       "name": "Name",
       "institution": "Institution"
