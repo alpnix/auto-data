@@ -3,8 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>auto-data · working notes</title>
-    <meta name="description" content="auto-data: LLM agents that collect source-linked research data about schools and colleges from their own websites. Built for C2i, Davidson College.">
+    <title>auto-data · data agents for higher-education research</title>
+    <meta name="description" content="auto-data: research notes on data agents, LLM agents that collect source-linked data about colleges and faculty from institutions' own websites. Built for C2i, Davidson College.">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&family=Source+Sans+3:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
@@ -12,13 +12,14 @@
     <script>window.AUTO_DATA = {{ {"hosted": hosted, "maxEntities": hosted_max_entities} | tojson }};</script>
     <script src="{{ url_for('static', filename='js/auto-data.js') }}"></script>
     <style>
-        /* Fig. 1: the two agent pipelines */
-        .lanes { display: grid; gap: 14px; }
-        .lane .pane-body { padding: 14px 14px 12px; }
-        .lane-note { font-size: 13px; color: var(--text-2); margin-bottom: 12px; line-height: 1.5; }
+        /* Fig. 1: the shared agent loop */
+        .job-inputs { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 18px; }
+        .job-inputs .pane-body { padding: 10px 14px 12px; font-size: 13px; line-height: 1.5; color: var(--text-2); }
+        .job-inputs .pane-body b { color: var(--text); font-weight: 600; }
+        .into-loop { text-align: center; font-family: var(--mono); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin: -6px 0 10px; }
         .steps {
             display: grid;
-            grid-template-columns: repeat(6, minmax(0, 1fr));
+            grid-template-columns: repeat(5, minmax(0, 1fr));
             gap: 18px;
             position: relative;
         }
@@ -27,10 +28,10 @@
             border: 1px solid var(--figure-border);
             border-radius: 8px;
             padding: 10px 10px 9px;
-            background: #fff;
+            background: var(--surface);
             display: flex;
             flex-direction: column;
-            min-height: 132px;
+            min-height: 140px;
         }
         .step.llm { background: #ecf5f3; border-color: #b3d6d0; }
         .step.check { background: #f4f2ec; border-color: #dcd5c7; }
@@ -53,35 +54,60 @@
             border-right: none;
         }
         .step .num { font-family: var(--mono); font-size: 11px; color: var(--accent); font-weight: 600; }
-        .step .t { font-size: 13.5px; font-weight: 500; line-height: 1.3; margin: 2px 0 4px; }
+        .step .t { font-size: 13.5px; font-weight: 600; line-height: 1.3; margin: 2px 0 4px; }
         .step .d { font-size: 12px; line-height: 1.45; color: var(--text-2); flex: 1; }
         .step .tag { font-family: var(--mono); font-size: 10px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); margin-top: 6px; }
-        .legend { display: flex; gap: 18px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-2); margin-top: 12px; }
+        .loopback {
+            border: 1px dashed var(--accent);
+            border-top: none;
+            border-radius: 0 0 10px 10px;
+            height: 16px;
+            position: relative;
+            margin: 10px 30% 0 9%;
+        }
+        .loopback::before {
+            content: '';
+            position: absolute;
+            left: -5px;
+            top: -7px;
+            border: 5px solid transparent;
+            border-bottom: 7px solid var(--accent);
+            border-top: none;
+        }
+        .prose .fig p.loopback-note { font-size: 12.5px; line-height: 1.5; color: var(--text-2); margin: 8px 0 0; text-align: center; }
+        .loopback-note b { color: var(--accent); font-weight: 600; }
+        .legend { display: flex; gap: 18px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-2); margin-top: 14px; }
         .legend span { display: inline-flex; align-items: center; gap: 6px; }
-        .legend i { width: 12px; height: 12px; border-radius: 3px; border: 1px solid var(--figure-border); background: #fff; display: inline-block; }
+        .legend i { width: 12px; height: 12px; border-radius: 3px; border: 1px solid var(--figure-border); background: var(--surface); display: inline-block; }
         .legend i.llm { background: #ecf5f3; border-color: #b3d6d0; }
         .legend i.check { background: #f4f2ec; border-color: #dcd5c7; }
-
         @media (max-width: 860px) {
             .steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
             .step:nth-child(3n)::after, .step:nth-child(3n)::before { display: none; }
+            .loopback { display: none; }
         }
-        @media (max-width: 520px) {
+        @media (max-width: 560px) {
+            .job-inputs { grid-template-columns: 1fr; }
             .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
             .step { min-height: 0; }
             .step::after, .step::before { display: none; }
         }
 
-        /* the two agents, side by side */
-        .agents { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 8px auto 24px; }
-        .agents .pane-body p { font-size: 15px; line-height: 1.65; margin-bottom: 10px; }
-        .agents .pane-body p:last-child { margin-bottom: 0; }
-        .agents dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; font-size: 13px; margin-top: 10px; }
-        .agents dt { font-family: var(--mono); font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; padding-top: 2px; }
-        @media (max-width: 720px) { .agents { grid-template-columns: 1fr; } }
+        /* the two jobs, side by side */
+        .jobs { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 8px auto 24px; }
+        .jobs .pane-body p { font-size: 15px; line-height: 1.65; margin-bottom: 10px; }
+        .jobs dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; font-size: 13.5px; line-height: 1.5; margin-top: 4px; }
+        .jobs dt { font-family: var(--mono); font-size: 10.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; padding-top: 3px; white-space: nowrap; }
+        @media (max-width: 720px) { .jobs { grid-template-columns: 1fr; } }
+
+        /* Fig. 3: per-field heat table */
+        table.heat { width: 100%; min-width: 600px; border-collapse: separate; border-spacing: 3px; font-size: 13px; font-variant-numeric: tabular-nums; }
+        table.heat th { font-weight: 500; font-size: 12px; color: var(--text-2); padding: 4px 6px; text-align: center; line-height: 1.3; }
+        table.heat th.row { text-align: left; white-space: nowrap; }
+        table.heat td { text-align: center; padding: 7px 4px; border-radius: 4px; }
 
         .try { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 8px auto 28px; }
-        .prose .try a { display: block; color: var(--text); border: 1px solid var(--figure-border); border-radius: 10px; padding: 14px 16px; background: #fff; transition: border-color 0.15s; }
+        .prose .try a { display: block; color: var(--text); border: 1px solid var(--figure-border); border-radius: 10px; padding: 14px 16px; background: var(--surface); transition: border-color 0.15s; }
         .prose .try a:hover { border-color: var(--accent); }
         .prose .try a:hover .t { color: var(--accent); }
         .try .mono-label { color: var(--accent); }
@@ -90,7 +116,7 @@
         @media (max-width: 720px) { .try { grid-template-columns: 1fr; } }
     </style>
 </head>
-<body>
+<body data-hosted-bar="off">
 
 <nav class="site-nav">
     <div class="inner">
@@ -100,7 +126,7 @@
             <li><a href="/setup">setup</a></li>
             <li><a href="/research">research</a></li>
             <li><a href="/vectordb">vector<span class="hide-sm"> store</span></a></li>
-            <li class="hide-sm"><a class="gh" href="https://github.com/alpnix/c2i-data-collection" target="_blank" rel="noopener noreferrer" aria-label="Source on GitHub" title="Source on GitHub">
+            <li class="hide-sm"><a class="gh" href="https://github.com/alpnix/auto-data" target="_blank" rel="noopener noreferrer" aria-label="Source on GitHub" title="Source on GitHub">
                 <svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
             </a></li>
         </ul>
@@ -109,14 +135,14 @@
 
 <header class="d-title">
     <div class="inner">
-        <div class="kicker">Working notes · work in progress</div>
-        <h1>auto-data: LLM agents that collect higher-education research data</h1>
+        <div class="kicker">Research notes · data agents</div>
+        <h1>auto-data: data agents for higher-education research</h1>
         <p class="lede">
-            You bring a list of colleges, faculty or programs and a research question in plain English.
-            The agents read the institutions' own websites and return structured data in which every
-            value links back to the page it came from.
+            Data agents are LLM agents that search the web, read institutions' own pages, decide when they
+            know enough, and return structured data in which every value links back to the page it came from.
+            We study how accurate they are, what they cost and which models are worth using, on two real
+            datasets from C2i.
         </p>
-        <p class="draft-note"><span class="draft-tag">Draft</span>These are working notes on an ongoing project, not a published paper. The results come from a small pilot and will change as the work continues.</p>
     </div>
 </header>
 
@@ -124,20 +150,30 @@
     <div class="inner">
         <div><h4>Authors</h4><p class="who">Alp Niksarlı</p><p class="who">Dmytro Kurdydyk</p></div>
         <div><h4>Affiliation</h4><p>C2i, Davidson College</p></div>
-        <div><h4>Status</h4><p>Work in progress</p><p class="muted-sm">Last updated Nov. 28, 2026</p></div>
-        <div><h4>Code</h4><p><a href="https://github.com/alpnix/c2i-data-collection" target="_blank" rel="noopener">alpnix/c2i-data-collection</a></p></div>
+        <div><h4>Updated</h4><p>Nov. 28, 2026</p></div>
+        <div><h4>Code</h4><p><a href="https://github.com/alpnix/auto-data" target="_blank" rel="noopener">alpnix/auto-data</a></p></div>
     </div>
 </div>
 
 <main class="d-article prose">
 
+    <section class="tldr" aria-label="TL;DR">
+        <h4>TL;DR</h4>
+        <ul>
+            <li><b>One agent loop handles two very different jobs:</b> looking up facts about faculty, and coding colleges against a research codebook. Every value comes with the URL it was taken from.</li>
+            <li id="tldr-bench"><b>Six models were compared</b> on the same 20 faculty, with the same tools and budget.</li>
+            <li><b>The college audit is harder to judge.</b> Every quote is checked word for word against the pages the agent opened, but the codes have not been compared with human coders yet.</li>
+            <li><b>Work in progress.</b> Samples are small, and the methods and numbers will change as the work continues.</li>
+        </ul>
+    </section>
+
     <nav class="toc" aria-label="Contents">
         <h4>Contents</h4>
         <ol>
             <li><a href="#motivation">Motivation</a></li>
-            <li><a href="#system">How the system works</a></li>
-            <li><a href="#agents">The two agents</a></li>
-            <li><a href="#results">Pilot results</a></li>
+            <li><a href="#loop">How the agent works</a></li>
+            <li><a href="#jobs">Two jobs, one loop</a></li>
+            <li><a href="#results">Results</a></li>
             <li><a href="#limits">Limitations</a></li>
             <li><a href="#next">What comes next</a></li>
         </ol>
@@ -153,258 +189,293 @@
     </p>
     <p>
         auto-data hands that work to LLM agents. It was built for <b>C2i</b>, a higher-education research
-        group at Davidson College. Its two shipped datasets come from C2i studies: faculty education and
-        demographics, and an audit of how selective colleges present access and affordability.
+        group at Davidson College, and is tested on two C2i datasets: faculty education and demographics,
+        and an audit of how selective colleges present access and affordability. Three questions guide the work:
     </p>
+    <ol>
+        <li><b>Accuracy.</b> How close do the agents get to the values in an existing research dataset?</li>
+        <li><b>Cost.</b> What does one row cost, and where does the money go: the model, or web search?</li>
+        <li><b>Models.</b> Which models are worth using, from simple fact lookup to coding against a codebook?</li>
+    </ol>
 
-    <h2 id="system">How the system works</h2>
+    <h2 id="loop">How the agent works</h2>
     <p>
-        Both agents follow the same principles. They use official sources only, cited by URL. They record
-        uncertainty instead of guessing. A human reviewer makes the final call. Figure 1 shows the two pipelines.
+        The agent researches one row at a time (a person or a college) in rounds. Code does all of the
+        searching and page downloading, so every model gets exactly the same tools; the model only reads,
+        answers and decides what to look for next. Figure 1 shows one round.
     </p>
 
     <figure class="fig wide" id="fig-1">
-        <div class="fig-title"><span class="n">Fig 1.</span> The two auto-data pipelines</div>
-        <div class="lanes">
-            <div class="pane lane">
-                <div class="pane-head"><span class="dot"></span>research agent · web app · /setup → /research</div>
-                <div class="pane-body">
-                    <p class="lane-note">Open-ended data collection about any list of entities. Input: a CSV and a research question. Output: a scored spreadsheet with sources.</p>
-                    <div class="steps">
-                        <div class="step llm"><span class="num">01</span><span class="t">Set up</span><span class="d">An LLM reads the question and writes the search plan, fields and prompts.</span><span class="tag">setup agent</span></div>
-                        <div class="step"><span class="num">02</span><span class="t">Search</span><span class="d">Targeted web searches per entity; keeps the top results.</span><span class="tag">Serper / Google</span></div>
-                        <div class="step"><span class="num">03</span><span class="t">Read pages</span><span class="d">Downloads and cleans profile and institution pages.</span><span class="tag">scraper</span></div>
-                        <div class="step"><span class="num">04</span><span class="t">Remember</span><span class="d">Every snippet is embedded and stored, tagged by entity.</span><span class="tag">Milvus</span></div>
-                        <div class="step llm"><span class="num">05</span><span class="t">Extract</span><span class="d">Retrieves the best passages per field; the LLM fills each with a confidence.</span><span class="tag">RAG + LLM</span></div>
-                        <div class="step check"><span class="num">06</span><span class="t">Retry &amp; score</span><span class="d">Weak fields get a second look; answers are scored against known values.</span><span class="tag">evaluator</span></div>
-                    </div>
-                </div>
+        <div class="fig-title"><span class="n">Fig 1.</span> The shared agent loop</div>
+        <div class="job-inputs">
+            <div class="pane">
+                <div class="pane-head"><span class="dot"></span>research job</div>
+                <div class="pane-body"><b>Any CSV</b> of people or institutions, plus instructions in plain English. Fields are short facts: a degree, a rank, an email.</div>
             </div>
-            <div class="pane lane">
-                <div class="pane-head"><span class="dot" style="background:var(--accent)"></span>college audit agent · command line · python -m agents.audit</div>
-                <div class="pane-body">
-                    <p class="lane-note">Codes one college per conversation against the C2i codebook (78 selective colleges, 36 fields). Output: a filled workbook plus an audit trail.</p>
-                    <div class="steps">
-                        <div class="step"><span class="num">01</span><span class="t">Brief</span><span class="d">The codebook becomes Claude's instructions; the college's row is the task.</span><span class="tag">36 fields</span></div>
-                        <div class="step llm"><span class="num">02</span><span class="t">Browse</span><span class="d">Searches and opens the official admissions and aid pages.</span><span class="tag">Claude + web tools</span></div>
-                        <div class="step llm"><span class="num">03</span><span class="t">Code</span><span class="d">Applies the rules: Yes / Unclear / Not located, thresholds, verbatim quotes.</span><span class="tag">Claude</span></div>
-                        <div class="step check"><span class="num">04</span><span class="t">Format check</span><span class="d">Values outside the drop-down lists go back to Claude once to fix.</span><span class="tag">validator</span></div>
-                        <div class="step check"><span class="num">05</span><span class="t">Evidence check</span><span class="d">Each quote must appear on a page the agent really opened.</span><span class="tag">QA</span></div>
-                        <div class="step"><span class="num">06</span><span class="t">Flag</span><span class="d">Anything uncertain or unverified is marked <i>Needs review</i>.</span><span class="tag">row status</span></div>
-                    </div>
-                </div>
+            <div class="pane">
+                <div class="pane-head"><span class="dot"></span>audit job</div>
+                <div class="pane-body"><b>C2i's 36-field codebook</b> for 78 selective colleges. Answers are coded judgments backed by word-for-word quotes.</div>
             </div>
         </div>
+        <div class="into-loop">↓ the job sets the fields, instructions and budget ↓</div>
+        <div class="steps">
+            <div class="step"><span class="num">01</span><span class="t">Search</span><span class="d">Runs the searches the model asked for (in round 1, the job's starting searches).</span><span class="tag">Serper</span></div>
+            <div class="step"><span class="num">02</span><span class="t">Read</span><span class="d">Downloads the pages the model asked to open, plus the top results, as plain text.</span><span class="tag">fetcher</span></div>
+            <div class="step llm"><span class="num">03</span><span class="t">Answer</span><span class="d">Fills every field, rates its confidence in each from 0 to 1, and asks for the next searches and pages.</span><span class="tag">any LLM</span></div>
+            <div class="step check"><span class="num">04</span><span class="t">Check</span><span class="d">Keeps each field's most confident value. Audit quotes must appear word for word on a page the agent opened.</span><span class="tag">code</span></div>
+            <div class="step"><span class="num">05</span><span class="t">Write</span><span class="d">Saves the row with a source URL for every value. Rows that fail a check are marked for human review.</span><span class="tag">output</span></div>
+        </div>
+        <div class="loopback" aria-hidden="true"></div>
+        <p class="loopback-note"><b>Repeat</b> from step 1 while any field is below 0.8 confidence and budget remains (research: 3 rounds and 10 pages; audit: 5 rounds and 25 pages; $0.50 per row).</p>
         <div class="legend">
-            <span><i class="llm"></i>LLM step</span>
+            <span><i class="llm"></i>model step</span>
             <span><i class="check"></i>automatic check</span>
             <span><i></i>data step</span>
         </div>
         <figcaption>
-            <b>Both agents keep a source for every value.</b> The research agent stores everything it reads
-            in a local vector store and retrieves per field. The audit agent rejects any quote it cannot find
-            verbatim on a page it fetched, and flags the row for a human instead of rewriting it.
+            <b>Both jobs run on the same loop; only the job definition changes.</b> A "not found" answer only
+            counts from the second round on, so the agent cannot give up after a single search, and a later
+            round can improve an answer but never erase one that was found earlier.
         </figcaption>
     </figure>
 
-    <h2 id="agents">The two agents</h2>
-    <div class="agents wide">
-        <div class="pane">
-            <div class="pane-head"><span class="dot"></span>agents/research/</div>
-            <div class="pane-body">
-                <p><b>Research agent.</b> Any CSV plus plain-English instructions becomes a generated config. The pipeline then runs web search, a vector store and RAG extraction, and returns scored output.</p>
-                <p>Low-confidence or missing fields trigger a second, focused retrieval pass with no new web searches. If ground truth exists, each field is scored by exact match and token F1.</p>
-                <dl>
-                    <dt>Entry</dt><dd><code>python app.py</code></dd>
-                    <dt>Needs</dt><dd>a search key + any LLM</dd>
-                </dl>
-            </div>
-        </div>
-        <div class="pane">
-            <div class="pane-head"><span class="dot" style="background:var(--accent)"></span>agents/audit/</div>
-            <div class="pane-body">
-                <p><b>College audit agent.</b> Claude browses each college's official admissions and financial-aid sites and fills a 36-column workbook row. It covers racial language, targeted outreach, fly-in programs, affordability promises, and no-loan and need-blind policies.</p>
-                <p>Every quote is checked against the pages it read. Failures are never rewritten; the row becomes <i>Needs review</i>.</p>
-                <dl>
-                    <dt>Entry</dt><dd><code>python -m agents.audit</code></dd>
-                    <dt>Needs</dt><dd><code>ANTHROPIC_API_KEY</code></dd>
-                </dl>
-            </div>
-        </div>
-    </div>
-
-    <h2 id="results">Pilot results</h2>
-    <div class="callout">
-        <p><b>Both agents ran end to end on Nov. 24, 2026.</b> Research cost about half a cent per faculty member; the audit cost about $0.03–$0.15 per college in tokens. These are pilot numbers on 3 faculty and 3 colleges. They show the pipeline works and what it costs, not how accurate it will be at scale.</p>
-    </div>
-
-    <h3>Research agent: faculty education data</h3>
+    <h2 id="jobs">Two jobs, one loop</h2>
     <p>
-        We ran the research agent on the same 3 Amherst College faculty with two models. Each run scored
-        9 fields per person (PhD, bachelor's, alum status, email, rank, gender, two departments, profile link),
-        27 fields in all.
+        The jobs differ in what they ask for and how answers are checked. Everything else, including the
+        tools, the stopping rule and the cost accounting, is shared.
+    </p>
+    <div class="jobs wide">
+        <div class="pane">
+            <div class="pane-head"><span class="dot"></span>research job</div>
+            <div class="pane-body">
+                <p>Collects facts about any list of people or institutions. A setup step turns a CSV and plain-English instructions into the fields to fill and the starting searches.</p>
+                <dl>
+                    <dt>Test data</dt><dd>99 Amherst College faculty from a C2i study, with PhD, bachelor's, alum status, email, rank, gender, departments and profile link already filled in</dd>
+                    <dt>Scored by</dt><dd>comparison with the dataset's values, counting exact matches and close matches where most words agree</dd>
+                </dl>
+            </div>
+        </div>
+        <div class="pane">
+            <div class="pane-head"><span class="dot"></span>audit job</div>
+            <div class="pane-body">
+                <p>Codes what a prospective student can find on a college's official admissions and financial-aid pages: racial language, targeted outreach, fly-in programs, affordability promises, and no-loan and need-blind policies.</p>
+                <dl>
+                    <dt>Test data</dt><dd>C2i's workbook of 78 selective colleges; the codebook is the agent's instructions and its drop-down lists are the allowed answers</dd>
+                    <dt>Checked by</dt><dd>the codebook's format rules, plus quotes and URLs that must match pages the agent really opened; anything doubtful becomes "Needs review"</dd>
+                </dl>
+            </div>
+        </div>
+    </div>
+
+    <h2 id="results">Results</h2>
+    <p>
+        Six models ran both jobs with identical tools and budgets: Claude Opus 5.5, Sonnet 5.5 and Haiku 5.5
+        through Anthropic's API, and Amazon Nova Pro, DeepSeek V3.2 and OpenAI's open-weight gpt-oss-120b
+        through Amazon Bedrock. Each model ran once.
     </p>
 
-    <p class="table-cap wide"><b>Table 1.</b> Research agent on 3 faculty, 27 scored fields per model. "Correct" counts exact matches plus near-matches (token F1 above threshold).</p>
+    <h3>Research job: 20 faculty</h3>
+    <p class="table-cap wide"><b>Table 1.</b> Research job on the first 20 faculty of the C2i list, sorted by "Correct", which counts exact and close matches. The small number under each percentage is fields right out of fields scored. Bold marks the best value in a column.</p>
     <div class="table-wrap wide">
-        <table class="booktabs">
+        <table class="booktabs" id="bench-research">
             <thead>
-                <tr><th>Model</th><th class="num">Exact</th><th class="num">Correct</th><th class="num">Wrong</th><th class="num">Blank</th><th class="num">Cost / person</th><th class="num">Time / person</th></tr>
+                <tr><th>Model</th><th class="num">Exact</th><th class="num">Correct</th><th class="num">Wrong</th><th class="num">Blank</th><th class="num">Cost / person</th><th class="num">Time / person</th><th class="num">Rounds</th></tr>
             </thead>
-            <tbody>
-                <tr><td>Claude Haiku 5.5</td><td class="num best">59% <span class="sub">16/27</span></td><td class="num best">63% <span class="sub">17/27</span></td><td class="num best">3</td><td class="num">7</td><td class="num">$0.0047</td><td class="num">15.8 s</td></tr>
-                <tr><td>Amazon Nova Lite</td><td class="num">48% <span class="sub">13/27</span></td><td class="num">56% <span class="sub">15/27</span></td><td class="num">8</td><td class="num">4</td><td class="num best">$0.0042</td><td class="num">16.0 s</td></tr>
-            </tbody>
+            <tbody><tr><td colspan="8" class="muted-cell">Loading results…</td></tr></tbody>
         </table>
     </div>
-    <p>
-        Haiku scored higher in this pilot, but the gap is 2 fields, and re-running Nova on one professor
-        changed 2 of 9 answers. Treat it as a lean, not a verdict. The more useful difference is <i>how</i>
-        the models fail. Haiku leaves a field blank instead of guessing: 3 wrong answers against Nova's 8.
-        Blanks are cheaper to fix than wrong values that look right. Most of the cost is web search
-        ($0.004 per person); the model itself cost $0.0002 (Nova) to $0.0007 (Haiku).
-    </p>
 
     <figure class="fig wide" id="fig-2">
-        <div class="fig-title"><span class="n">Fig 2.</span> Faculty answered correctly, per field</div>
-        <div class="chart-scroll"><svg viewBox="0 0 760 300" role="img" aria-label="Per-field accuracy, Claude Haiku 5.5 vs Amazon Nova Lite, 3 faculty">
-<defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#0f766e"/><line x1="0" y1="0" x2="0" y2="6" stroke="#5fa79f" stroke-width="2"/></pattern></defs>
-<rect x="0" y="0" width="760" height="300" rx="8" fill="#f4f2ec"/>
-<line x1="46" x2="750" y1="236.0" y2="236.0" stroke="#1b1f24" stroke-opacity="0.35" />
-<text x="38" y="240.0" text-anchor="end" font-family="JetBrains Mono, monospace" font-size="11" fill="#6f6f6f">0</text>
-<line x1="46" x2="750" y1="166.7" y2="166.7" stroke="#1b1f24" stroke-opacity="0.08" />
-<text x="38" y="170.7" text-anchor="end" font-family="JetBrains Mono, monospace" font-size="11" fill="#6f6f6f">1/3</text>
-<line x1="46" x2="750" y1="97.3" y2="97.3" stroke="#1b1f24" stroke-opacity="0.08" />
-<text x="38" y="101.3" text-anchor="end" font-family="JetBrains Mono, monospace" font-size="11" fill="#6f6f6f">2/3</text>
-<line x1="46" x2="750" y1="28.0" y2="28.0" stroke="#1b1f24" stroke-opacity="0.08" />
-<text x="38" y="32.0" text-anchor="end" font-family="JetBrains Mono, monospace" font-size="11" fill="#6f6f6f">3/3</text>
-<rect x="61.1" y="97.3" width="22" height="138.7" fill="url(#hatch)"><title>Haiku · PhD: 2/3 correct</title></rect>
-<text x="72.1" y="92.3" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#3c3c3c">2/3</text>
-<rect x="87.1" y="166.7" width="22" height="69.3" fill="#c28a2c"><title>Nova · PhD: 1/3 correct</title></rect>
-<text x="98.1" y="161.7" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#3c3c3c">1/3</text>
-<text x="85.1" y="254" text-anchor="middle" font-family="'Source Sans 3', sans-serif" font-size="12" fill="#1b1f24">PhD</text>
-<rect x="139.3" y="97.3" width="22" height="138.7" fill="url(#hatch)"><title>Haiku · Bachelor's: 2/3 correct</title></rect>
-<text x="150.3" y="92.3" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#3c3c3c">2/3</text>
-<rect x="165.3" y="234.0" width="22" height="2.0" fill="#c28a2c"><title>Nova · Bachelor's: 0/3 correct</title></rect>
-<text x="176.3" y="229.0" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#3c3c3c">0/3</text>
-<text x="163.3" y="254" text-anchor="middle" font-family="'Source Sans 3', sans-serif" font-size="12" fill="#1b1f24">Bachelor's</text>
-<rect x="217.6" y="97.3" width="22" height="138.7" fill="url(#hatch)"><title>Haiku · Alum status: 2/3 correct</title></rect>
-<text x="228.6" y="92.3" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#3c3c3c">2/3</text>
-<rect x="243.6" y="28.0" width="22" height="208.0" fill="#c28a2c"><title>Nova · Alum status: 3/3 correct</title></rect>
-<text x="254.6" y="23.0" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#3c3c3c">3/3</text>
-<text x="241.6" y="254" text-anchor="middle" font-family="'Source Sans 3', sans-serif" font-size="12" fill="#1b1f24">Alum status</text>
-<rect x="295.8" y="234.0" width="22" height="2.0" fill="url(#hatch)"><title>Haiku · Email: 0/3 correct</title></rect>
-<text x="306.8" y="229.0" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#3c3c3c">0/3</text>
-<rect x="321.8" y="166.7" width="22" height="69.3" fill="#c28a2c"><title>Nova · Email: 1/3 correct</title></rect>
-<text x="332.8" y="161.7" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#3c3c3c">1/3</text>
-<text x="319.8" y="254" text-anchor="middle" font-family="'Source Sans 3', sans-serif" font-size="12" fill="#1b1f24">Email</text>
-<rect x="374.0" y="28.0" width="22" height="208.0" fill="url(#hatch)"><title>Haiku · Rank: 3/3 correct</title></rect>
-<text x="385.0" y="23.0" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#3c3c3c">3/3</text>
-<rect x="400.0" y="166.7" width="22" height="69.3" fill="#c28a2c"><title>Nova · Rank: 1/3 correct</title></rect>
-<text x="411.0" y="161.7" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#3c3c3c">1/3</text>
-<text x="398.0" y="254" text-anchor="middle" font-family="'Source Sans 3', sans-serif" font-size="12" fill="#1b1f24">Rank</text>
-<rect x="452.2" y="97.3" width="22" height="138.7" fill="url(#hatch)"><title>Haiku · Gender: 2/3 correct</title></rect>
-<text x="463.2" y="92.3" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#3c3c3c">2/3</text>
-<rect x="478.2" y="28.0" width="22" height="208.0" fill="#c28a2c"><title>Nova · Gender: 3/3 correct</title></rect>
-<text x="489.2" y="23.0" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#3c3c3c">3/3</text>
-<text x="476.2" y="254" text-anchor="middle" font-family="'Source Sans 3', sans-serif" font-size="12" fill="#1b1f24">Gender</text>
-<rect x="530.4" y="97.3" width="22" height="138.7" fill="url(#hatch)"><title>Haiku · Dept. 1: 2/3 correct</title></rect>
-<text x="541.4" y="92.3" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#3c3c3c">2/3</text>
-<rect x="556.4" y="97.3" width="22" height="138.7" fill="#c28a2c"><title>Nova · Dept. 1: 2/3 correct</title></rect>
-<text x="567.4" y="92.3" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#3c3c3c">2/3</text>
-<text x="554.4" y="254" text-anchor="middle" font-family="'Source Sans 3', sans-serif" font-size="12" fill="#1b1f24">Dept. 1</text>
-<rect x="608.7" y="166.7" width="22" height="69.3" fill="url(#hatch)"><title>Haiku · Dept. 2: 1/3 correct</title></rect>
-<text x="619.7" y="161.7" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#3c3c3c">1/3</text>
-<rect x="634.7" y="166.7" width="22" height="69.3" fill="#c28a2c"><title>Nova · Dept. 2: 1/3 correct</title></rect>
-<text x="645.7" y="161.7" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#3c3c3c">1/3</text>
-<text x="632.7" y="254" text-anchor="middle" font-family="'Source Sans 3', sans-serif" font-size="12" fill="#1b1f24">Dept. 2</text>
-<rect x="686.9" y="28.0" width="22" height="208.0" fill="url(#hatch)"><title>Haiku · Profile link: 3/3 correct</title></rect>
-<text x="697.9" y="23.0" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#3c3c3c">3/3</text>
-<rect x="712.9" y="28.0" width="22" height="208.0" fill="#c28a2c"><title>Nova · Profile link: 3/3 correct</title></rect>
-<text x="723.9" y="23.0" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#3c3c3c">3/3</text>
-<text x="710.9" y="254" text-anchor="middle" font-family="'Source Sans 3', sans-serif" font-size="12" fill="#1b1f24">Profile link</text>
-<text x="46" y="16" font-family="JetBrains Mono, monospace" font-size="11" fill="#6f6f6f">faculty correct (of 3)</text>
-<rect x="500" y="266" width="14" height="10" fill="url(#hatch)"/><text x="520" y="275" font-family="'Source Sans 3', sans-serif" font-size="12" fill="#1b1f24">Claude Haiku 5.5</text>
-<rect x="635" y="266" width="14" height="10" fill="#c28a2c"/><text x="655" y="275" font-family="'Source Sans 3', sans-serif" font-size="12" fill="#1b1f24">Amazon Nova Lite</text>
-</svg></div>
+        <div class="fig-title"><span class="n">Fig 2.</span> Accuracy against cost per person</div>
+        <div class="chart-scroll" id="fig-scatter"></div>
         <figcaption>
-            <b>Profile link is reliable for both models; email is weak for both.</b> Each bar counts how many of
-            the 3 faculty were correct (exact or near-match), so every bar is 0, 1, 2 or 3 of 3. One faculty
-            email is masked on the college site. Department misses include one professor whose two departments
-            were listed in swapped order; scoring them order-free lifts both models by 2 fields.
+            <b>Accuracy rises with cost, but not evenly.</b> Cost is on a log scale. The Claude models are the
+            most accurate, and Haiku 5.5 comes close to Opus 5.5 for about an eighth of the price. Web search
+            costs about half a cent per person for every model, so for the cheapest models it is nearly the whole bill.
         </figcaption>
     </figure>
 
-    <h3>College audit: website coding pilot</h3>
     <p>
-        The audit agent filled all 36 codebook fields for 3 of the 78 colleges using Claude Haiku 5.5, and
-        routed all 3 to human review as designed. It fetched 34 distinct official pages (8–17 per college)
-        and ran 28 web searches.
+        Accuracy is only half the story; how a model fails matters too. Sonnet 5.5 and gpt-oss-120b tend to
+        leave a field blank when they are unsure, while Nova Pro and DeepSeek V3.2 answer more often and are
+        wrong more often. For a research team a blank is cheaper than a wrong value that looks right, because
+        it is obvious what to check.
     </p>
-    <p class="table-cap wide"><b>Table 2.</b> Selected audit codes for the 3 pilot colleges. Outreach columns: first-gen / low-income / rural / race or ethnicity. Not yet compared with human coders.</p>
-    <div class="table-wrap wide">
-        <table class="booktabs">
-            <thead>
-                <tr><th>College</th><th>Affordability promise</th><th>No-loan</th><th>Need-blind</th><th>Outreach found</th><th>QA flags</th></tr>
-            </thead>
-            <tbody>
-                <tr><td>Davidson College</td><td>Full cost ≤ $85K income; tuition ≤ $175K</td><td>Yes</td><td>Yes</td><td>Yes / Yes / Yes / Not located</td><td>2 quotes not verbatim</td></tr>
-                <tr><td>Wake Forest University</td><td>NC residents: full cost ≤ $100K; tuition ≤ $200K</td><td>No</td><td>Unclear</td><td>Yes / Not located / Not located / Not located</td><td>1 quote not verbatim</td></tr>
-                <tr><td>UNC Chapel Hill</td><td>Full cost ≤ $64.3K (family of 4); tuition ≤ $80K</td><td>Partial</td><td>Not located</td><td>Unclear / Yes / Unclear / Not located</td><td>None</td></tr>
-            </tbody>
-        </table>
-    </div>
-    <p>
-        The evidence check caught 3 quotes the agent could not show verbatim on a page it had opened. Those
-        rows were flagged, not silently corrected. UNC was flagged because first-gen and rural outreach came
-        back <i>Unclear</i>: uncertainty is coded, not hidden.
-    </p>
+
+    <figure class="fig wide" id="fig-3">
+        <div class="fig-title"><span class="n">Fig 3.</span> Correct answers per field, out of 20 faculty</div>
+        <div class="chart-scroll" id="fig-fields"></div>
+        <figcaption>
+            <b>PhD, alum status and profile link are easy for every model; email, rank and the second department
+            separate them.</b> Darker cells mean more of the 20 faculty were answered correctly. A missed email is
+            almost always left blank rather than guessed, since addresses rarely appear in search results and
+            amherst.edu blocks the page downloads that would show them. For rank, several models write
+            "Professor" where the dataset expects "Full". Only 17 of the 20 faculty have a second department.
+        </figcaption>
+    </figure>
+
+    <h3>Audit job: 3 colleges</h3>
+    <p id="bench-audit-text">The same six models each coded Davidson College, Wake Forest University and UNC Chapel Hill.</p>
+    <p class="bench-note">Results of earlier runs are kept in <code>docs/research-log.md</code> in the repository; see "Try it" below to reproduce these.</p>
 
     <h2 id="limits">Limitations</h2>
     <ul>
-        <li><b>Tiny samples.</b> Research accuracy rests on 27 scored fields from 3 faculty at one college. One field more or less moves accuracy by about 4 points.</li>
-        <li><b>Audit accuracy is not measured yet.</b> The 3 coded colleges have not been compared with human coders.</li>
-        <li><b>Scoring is strict.</b> "Full Professor" against an expected "Full" counts as a near-match, not exact, and department order is not ignored yet.</li>
-        <li><b>Costs are estimates</b> from list prices. The audit's web search fees are not included in its token figure.</li>
+        <li><b>Small samples, one run each.</b> The research comparison rests on 177 scored fields per model from 20 faculty at a single college. Two or three fields either way are within run-to-run noise.</li>
+        <li><b>Some pages are off limits.</b> amherst.edu refuses automated page downloads, so the research job often worked from search-result snippets rather than full faculty pages. Every model faced the same limit.</li>
+        <li><b>Audit accuracy is not measured.</b> No college has been coded by a person yet, so audit results describe effort and cost, not correctness.</li>
+        <li><b>Confidence is self-reported.</b> The loop stops when the model says it is at least 0.8 sure; whether that matches real accuracy has not been checked.</li>
+        <li><b>Costs are estimates</b> from list prices, web search included. The $0.50 cap is checked after each round, so the last round can go over it.</li>
     </ul>
 
     <h2 id="next">What comes next</h2>
-    <p>The core pipeline works end to end. The immediate next steps turn the pilot into evidence:</p>
     <ol>
-        <li>Run the research agent with Claude Haiku 5.5 on all 10 faculty that have answer-key values, then on the full 99-person list.</li>
-        <li>Compare the audit's codes with human coders on 10–15 colleges, then decide on a full 78-college run.</li>
-        <li>Make department scoring ignore the order of the two departments.</li>
+        <li><b>Test the research job on more datasets.</b> Faculty data is one kind of higher-education research. The next step is to collect more "golden" datasets like it, already filled in by researchers, and check the agent against each: for example, financial-aid changes during COVID, test-optional (SAT/ACT) policies during COVID, campus dining and meal-plan options, and college gaming and esports programs.</li>
+        <li>Have people code 10–15 colleges so audit answers can be scored, then decide on a full 78-college run.</li>
+        <li>Repeat the comparison three times for the strongest models to measure run-to-run variation, then run the best-value model on all 99 faculty.</li>
+        <li>Check whether the models' self-reported confidence predicts which answers are right.</li>
     </ol>
-    <p>Beyond that, the natural improvements are:</p>
-    <ul>
-        <li><b>Verification layer.</b> Cross-check extracted values against a second independent source before accepting them.</li>
-        <li><b>Smarter retry loops.</b> When a field is still missing after the retry pass, generate new search queries aimed at that gap.</li>
-        <li><b>Scraping improvements.</b> Better extraction from complex layouts, JavaScript-rendered pages and structured data.</li>
-        <li><b>Batch processing.</b> Run hundreds of entities in parallel with rate limits, resumable sessions and incremental output.</li>
-        <li><b>More data sources.</b> Academic databases and domain-specific APIs alongside web search.</li>
-        <li><b>Richer metrics.</b> Semantic similarity scoring, confidence calibration per field, and drift detection across runs.</li>
-    </ul>
+    <p>
+        For now a person stays in the loop: every row comes with its sources, and anything uncertain or
+        unverified is marked for review, so a researcher can check the data at the end. Taking the person out
+        of the loop would need further improvements: cross-checking each value against a second independent
+        source, reading JavaScript-heavy pages and PDFs, adding academic databases alongside web search, and
+        running hundreds of rows in parallel within rate limits.
+    </p>
 
     <h2 class="unnumbered" id="try">Try it</h2>
+    <p>
+        The web app runs the research job interactively on your own CSV. To reproduce the results above, or to
+        run without the hosted demo's limits, fork <a href="https://github.com/alpnix/auto-data" target="_blank" rel="noopener">alpnix/auto-data</a>,
+        follow the README, and run <code>python -m agents.bench --task both --publish</code>.
+    </p>
     <div class="try wide">
-        <a href="/setup"><span class="mono-label">step 1</span><div class="t">Setup</div><div class="d">Drop a CSV and instructions; review the generated config.</div></a>
+        <a href="/setup"><span class="mono-label">step 1</span><div class="t">Setup</div><div class="d">Drop a CSV and instructions; review the generated fields and searches.</div></a>
         <a href="/research"><span class="mono-label">step 2</span><div class="t">Research</div><div class="d">Pick a model and start; progress and accuracy stream live.</div></a>
-        <a href="/vectordb"><span class="mono-label">step 3</span><div class="t">Vector store</div><div class="d">Browse what the pipeline stored and try semantic searches.</div></a>
+        <a href="/vectordb"><span class="mono-label">step 3</span><div class="t">Vector store</div><div class="d">Browse the pages the app stored and try semantic searches.</div></a>
     </div>
-</main>
 
-<section class="appendix">
-    <div class="inner">
-        <h3>About these notes</h3>
-        <p style="margin-bottom:18px">This page is a living draft that we update as the project moves forward. Nothing here has been peer reviewed, and the methods, numbers and conclusions may all change. Questions and suggestions are welcome through the <a href="https://github.com/alpnix/c2i-data-collection" target="_blank" rel="noopener">code repository</a>.</p>
-        <h3>Reproducing the pilot</h3>
-        <p>Pilot outputs live in <code>results/research/&lt;timestamp&gt;/</code> and <code>results/audit/&lt;timestamp&gt;/</code>. Costs are list-price estimates from <code>core/llm.py</code>; embeddings, scraping and the vector store run locally.</p>
-    </div>
-</section>
+    <script>
+    (function () {
+        const url = "{{ url_for('static', filename='benchmark/latest.json') }}";
+        const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]);
+        const pct = (v) => v == null ? "–" : Math.round(v * 100) + "%";
+        const usd = (v) => v == null ? "–" : "$" + (v < 0.01 ? v.toFixed(4) : v.toFixed(3));
+        const sec = (v) => v == null ? "–" : v.toFixed(1) + " s";
+        const short = (s) => String(s.label || s.model).split(" · ").pop().replace(" (direct)", "");
+        const via = (s) => String(s.label || "").includes(" · ") ? String(s.label).split(" · ")[0] : "Anthropic API";
+        const isClaude = (s) => via(s) === "Anthropic API";
+        function best(rows, key, low) {
+            const vals = rows.map((r) => r[key]).filter((v) => v != null);
+            return vals.length ? (low ? Math.min(...vals) : Math.max(...vals)) : null;
+        }
+        function fail(msg) {
+            document.querySelector("#bench-research tbody").innerHTML = `<tr><td colspan="8" class="muted-cell">${esc(msg)}</td></tr>`;
+        }
+
+        function scatter(rows) {
+            const W = 760, H = 330, L = 56, R = 150, T = 18, B = 46;
+            const xs = rows.map((s) => s.cost_per_entity_usd), ys = rows.map((s) => s.accuracy);
+            const x0 = Math.log10(Math.min(...xs) / 1.6), x1 = Math.log10(Math.max(...xs) * 1.6);
+            const y0 = Math.floor((Math.min(...ys) - 0.04) * 20) / 20, y1 = Math.min(1, Math.ceil((Math.max(...ys) + 0.03) * 20) / 20);
+            const X = (v) => L + (Math.log10(v) - x0) / (x1 - x0) * (W - L - R);
+            const Y = (v) => T + (1 - (v - y0) / (y1 - y0)) * (H - T - B);
+            let g = `<rect x="0" y="0" width="${W}" height="${H}" rx="8" fill="var(--paper)"/>`;
+            for (let v = y0; v <= y1 + 1e-9; v += 0.05) {
+                g += `<line x1="${L}" x2="${W - R + 20}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--text)" stroke-opacity="0.08"/>` +
+                     `<text x="${L - 8}" y="${Y(v) + 4}" text-anchor="end" font-family="var(--mono)" font-size="11" fill="var(--muted)">${Math.round(v * 100)}%</text>`;
+            }
+            [0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2].filter((v) => Math.log10(v) >= x0 && Math.log10(v) <= x1).forEach((v) => {
+                g += `<line x1="${X(v)}" x2="${X(v)}" y1="${T}" y2="${H - B}" stroke="var(--text)" stroke-opacity="0.08"/>` +
+                     `<text x="${X(v)}" y="${H - B + 18}" text-anchor="middle" font-family="var(--mono)" font-size="11" fill="var(--muted)">$${v}</text>`;
+            });
+            g += `<text x="${(L + W - R) / 2}" y="${H - 8}" text-anchor="middle" font-size="12" fill="var(--text-2)">cost per person (log scale)</text>`;
+            g += `<text x="14" y="${(T + H - B) / 2}" text-anchor="middle" font-size="12" fill="var(--text-2)" transform="rotate(-90 14 ${(T + H - B) / 2})">correct</text>`;
+            rows.forEach((s) => {
+                const cx = X(s.cost_per_entity_usd), cy = Y(s.accuracy), c = isClaude(s) ? "var(--series-a)" : "var(--series-b)";
+                g += `<circle cx="${cx}" cy="${cy}" r="6" fill="${c}" stroke="var(--surface)" stroke-width="1.5"><title>${esc(short(s))}: ${pct(s.accuracy)} correct, ${usd(s.cost_per_entity_usd)} per person</title></circle>` +
+                     `<text x="${cx + 10}" y="${cy + 4}" font-size="12.5" fill="var(--text)">${esc(short(s))}</text>`;
+            });
+            const lx = W - R + 34;
+            g += `<circle cx="${lx}" cy="${T + 10}" r="5" fill="var(--series-a)"/><text x="${lx + 10}" y="${T + 14}" font-size="12" fill="var(--text-2)">Anthropic API</text>` +
+                 `<circle cx="${lx}" cy="${T + 30}" r="5" fill="var(--series-b)"/><text x="${lx + 10}" y="${T + 34}" font-size="12" fill="var(--text-2)">Amazon Bedrock</text>`;
+            document.getElementById("fig-scatter").innerHTML =
+                `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Correct answers against cost per person, one point per model" font-family="var(--sans)">${g}</svg>`;
+        }
+
+        function fieldTable(rows, perField) {
+            const labels = {phd: "PhD", bachelors: "Bachelor's", alum_status: "Alum status", email: "Email", rank: "Rank",
+                            gender: "Gender", department_1: "Department 1", department_2: "Department 2", profile_link: "Profile link"};
+            const models = rows.filter((s) => perField[s.model]);
+            if (!models.length) { document.getElementById("fig-3").style.display = "none"; return; }
+            const keys = Object.keys(perField[models[0].model]);
+            let h = `<table class="heat"><thead><tr><th class="row"></th>${models.map((s) => `<th>${esc(short(s))}</th>`).join("")}</tr></thead><tbody>`;
+            keys.forEach((k) => {
+                h += `<tr><th class="row">${esc(labels[k] || k)}</th>` + models.map((s) => {
+                    const [ok, n] = perField[s.model][k] || [0, 0];
+                    const f = n ? ok / n : 0, mix = Math.round(10 + f * 75);
+                    return `<td style="background: color-mix(in srgb, var(--accent) ${mix}%, var(--surface)); color: ${f > 0.55 ? "#fff" : "var(--text)"}" title="${esc(short(s))} · ${esc(labels[k] || k)}: ${ok} of ${n}">${ok}/${n}</td>`;
+                }).join("") + `</tr>`;
+            });
+            document.getElementById("fig-fields").innerHTML = h + `</tbody></table>`;
+        }
+
+        fetch(url).then((r) => r.ok ? r.json() : Promise.reject()).then((data) => {
+            const all = data.summaries || [];
+            const research = all.filter((s) => s.task === "research" && !s.errors)
+                .sort((a, b) => (b.accuracy || 0) - (a.accuracy || 0) || (a.cost_per_entity_usd || 0) - (b.cost_per_entity_usd || 0));
+            const audit = all.filter((s) => s.task === "audit" && !s.errors)
+                .sort((a, b) => (a.cost_per_entity_usd || 0) - (b.cost_per_entity_usd || 0));
+
+            // Table 1
+            const bAcc = best(research, "accuracy"), bEx = best(research, "exact_accuracy"), bCost = best(research, "cost_per_entity_usd", true), bWrong = best(research, "wrong", true);
+            document.querySelector("#bench-research tbody").innerHTML = research.map((s) => `<tr>
+                <td>${esc(short(s))} <span class="sub">${esc(via(s))}</span></td>
+                <td class="num${s.exact_accuracy === bEx ? " best" : ""}">${pct(s.exact_accuracy)} <span class="sub">${s.exact}/${s.fields_scored}</span></td>
+                <td class="num${s.accuracy === bAcc ? " best" : ""}">${pct(s.accuracy)} <span class="sub">${s.exact + s.close}/${s.fields_scored}</span></td>
+                <td class="num${s.wrong === bWrong ? " best" : ""}">${s.wrong}</td><td class="num">${s.blank}</td>
+                <td class="num${s.cost_per_entity_usd === bCost ? " best" : ""}">${usd(s.cost_per_entity_usd)}</td>
+                <td class="num">${sec(s.avg_seconds)}</td><td class="num">${s.avg_rounds ?? "–"}</td></tr>`).join("")
+                || `<tr><td colspan="8" class="muted-cell">No research results published yet.</td></tr>`;
+            if (research.length) { scatter(research); fieldTable(research, data.research_per_field || {}); }
+
+            // Audit: no answer key, so a paragraph on effort and cost instead of a ranking table.
+            if (audit.length) {
+                const per = (s, k) => s[k] == null ? null : s[k] / (k.startsWith("avg") ? 1 : s.entities);
+                const range = (k, f) => {
+                    const v = audit.map((s) => per(s, k)).filter((x) => x != null);
+                    return v.length ? `${f(Math.min(...v))}–${f(Math.max(...v))}` : "–";
+                };
+                const total = audit.reduce((a, s) => a + (s.data_points || 0), 0);
+                const review = audit.reduce((a, s) => a + ((s.statuses || {})["Needs review"] || 0), 0);
+                const rows = audit.reduce((a, s) => a + s.entities, 0);
+                document.getElementById("bench-audit-text").innerHTML =
+                    `The same ${audit.length} models each coded Davidson College, Wake Forest University and UNC Chapel Hill. ` +
+                    `Per college a model took ${range("avg_seconds", (x) => Math.round(x) + " s")} and ${range("avg_rounds", (x) => +x.toFixed(1))} rounds, ` +
+                    `opened ${range("avg_pages", (x) => Math.round(x))} official pages and produced ${range("data_points", (x) => Math.round(x))} data points ` +
+                    `(coded values, quotes and URLs; ${total} in all). Cost per college, cheapest first: ` +
+                    audit.map((s) => `${esc(short(s))} ${usd(s.cost_per_entity_usd)}`).join(", ") + `. ` +
+                    `${review === rows ? `All ${rows}` : `${review} of the ${rows}`} coded rows went to human review, as the codebook requires whenever an answer is unclear or a check fails. ` +
+                    `With no human answer key yet, the models are not ranked on this job.`;
+            }
+
+            // TL;DR: the most accurate model, and the cheapest model within 5 points of it.
+            const top = research[0];
+            if (top) {
+                const near = research.filter((s) => (s.accuracy || 0) >= (top.accuracy || 0) - 0.05)
+                    .sort((a, b) => (a.cost_per_entity_usd || 9) - (b.cost_per_entity_usd || 9))[0];
+                document.getElementById("tldr-bench").innerHTML =
+                    `<b>Six models were compared</b> on the same ${top.entities} faculty, with the same tools and budget. ` +
+                    `${esc(short(top))} was most accurate (${pct(top.accuracy)} of ${top.fields_scored} fields, ${usd(top.cost_per_entity_usd)} per person)` +
+                    (near && near !== top ? `; ${esc(short(near))} came within 5 points for ${usd(near.cost_per_entity_usd)} per person.` : ".");
+            }
+        }).catch(() => fail("Results have not been published yet (python -m agents.bench --publish)."));
+    })();
+    </script>
+</main>
 
 <footer class="site-foot">
     <span><b>auto</b>-data · built for C2i, Davidson College</span>
-    <span>Working draft · pilot data from Nov. 24, 2026</span>
+    <span><a href="https://github.com/alpnix/auto-data" target="_blank" rel="noopener">source on GitHub</a></span>
 </footer>
 
 </body>
