@@ -22,7 +22,7 @@ only in the explanation and the footer ("Built for C2i, Davidson College"). The 
   - `.venv/bin/python -m agents.run --job faculty --limit 3`, or `--job college-audit --ids C001,C014`.
   - Options: `--model`, `--fields`, `--workers 3`, `--resume results/runs/<run>`.
   - It spends real money. Ask before running more than a pilot.
-- Compare models: `.venv/bin/python -m agents.bench` (full run ≈ $6; ask first). `--publish` writes `static/benchmark/latest.json`, which the overview page renders.
+- Compare models: `.venv/bin/python -m agents.bench` (full run ≈ $6; ask first). `--publish` writes `static/benchmark/latest.json`, which the overview page renders. `--rescore <run>` re-scores a saved run for free after a scoring or answer-key change.
 - After editing the C2i workbook: `.venv/bin/python -m agents.audit.workbook` rewrites `jobs/college-audit/fields.json` and `colleges.csv`.
 - Outputs go to `results/runs/<ts>_<job>/` and `results/benchmark/<ts>/`. Both are gitignored.
 

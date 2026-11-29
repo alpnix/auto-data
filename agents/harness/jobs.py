@@ -317,6 +317,23 @@ def _fill(template: str, row: Dict) -> str:
     return template
 
 
+def _unordered_groups(groups, known_keys) -> List[List[str]]:
+    """`score_unordered`: [[field key, ...], ...], groups of 2-4 fields that are scored in any order.
+    Fields not in this run are dropped; anything malformed is rejected (specs can come from a request)."""
+    if not groups:
+        return []
+    if not isinstance(groups, list) or not all(isinstance(g, list) and all(isinstance(k, str) for k in g) for g in groups):
+        raise ValueError("score_unordered must be a list of lists of field keys")
+    out = []
+    for g in groups:
+        if not 2 <= len(set(g)) == len(g) <= 4:
+            raise ValueError(f"score_unordered groups need 2-4 different field keys: {g}")
+        kept = [k for k in g if k in known_keys]
+        if len(kept) >= 2:
+            out.append(kept)
+    return out
+
+
 def job_from_spec(spec: Dict, rows: Optional[List[Dict]] = None, fields: Optional[List[Dict]] = None,
                   ids: Optional[List[str]] = None, limit: Optional[int] = None, trusted: bool = False) -> Task:
     """A job spec -> Task. Untrusted specs (from a request) may not name checks; their
@@ -352,6 +369,7 @@ def job_from_spec(spec: Dict, rows: Optional[List[Dict]] = None, fields: Optiona
     reference = {rid: {k: v for k, v in vals.items() if k in known_keys}
                  for rid, vals in (spec.get("answer_key_data") or {}).items() if rid in in_run}
 
+    unordered = _unordered_groups(spec.get("score_unordered"), known_keys)
     seeds, seed_urls = spec.get("seed_queries", []), spec.get("seed_urls", [])
     b = spec.get("budget", {})
     return Task(
@@ -371,6 +389,7 @@ def job_from_spec(spec: Dict, rows: Optional[List[Dict]] = None, fields: Optiona
         job=spec.get("name", ""),
         row_label=spec.get("row_label", "row"),
         output_columns=output_columns,
+        unordered=unordered,
     )
 
 

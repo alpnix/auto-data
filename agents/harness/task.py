@@ -66,3 +66,4 @@ class Task:
     job: str = ""                              # jobs/<job>/ it came from ("" for an ad-hoc job)
     row_label: str = "row"
     output_columns: List[str] = field(default_factory=list)   # columns of a finished row, in order
+    unordered: List[List[str]] = field(default_factory=list)  # field groups scored in any order (job's score_unordered)

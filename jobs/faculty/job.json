@@ -87,6 +87,12 @@
       "example": "https://www.amherst.edu/people/facstaff/jdoe"
     }
   ],
+  "score_unordered": [
+    [
+      "department_1",
+      "department_2"
+    ]
+  ],
   "seed_queries": [
     "{name} {institution} faculty profile",
     "{name} {institution} PhD bachelor's education",

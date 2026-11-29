@@ -29,8 +29,9 @@ A new C2i question becomes a new job, not a new agent. Examples: financial aid d
 The same agent runs everywhere: the web app, `python -m agents.run` for one job, and `python -m agents.bench` to compare models.
 
 **Latest results** (research job, 20 Amherst faculty, 177 scored fields per model, one run each):
-- Claude Opus 5.5 was the most accurate: 88% correct at $0.078 per person.
-- Claude Haiku 5.5 reached 84% at $0.0092 per person, about an eighth of the cost.
+- Claude Opus 5.5 was the most accurate: 153 of 177 fields (86%) at $0.073 per person.
+- Sonnet 5.5, DeepSeek V3.2 and Haiku 5.5 finished within 7 fields of it. Haiku 5.5 (146, $0.0088 per person) costs about an eighth as much. Repeating a run moves a model by up to 11 fields, so the order of these four isn't settled.
+- The Claude models' own confidence is a good guide: answers rated 0.8 or higher were right 98–99% of the time.
 - Full results are on the [overview page](https://auto-data-c2i.vercel.app). Every earlier run is logged in [`docs/research-log.md`](docs/research-log.md).
 
 **Try it online:** [auto-data-c2i.vercel.app/try](https://auto-data-c2i.vercel.app/try) runs either job, or one of your own.
@@ -116,7 +117,7 @@ Code does all the searching and page fetching, so every model gets identical too
 2. Open the requested pages plus the top results, keeping up to 20,000 characters each. Results are cached, so every model sees the same page.
 3. Send the model the fields, its best answers so far and this round's pages. It replies with JSON: `answers`, a `confidence` per field (0 to 1), and `next` searches and URLs.
 4. Merge: each field keeps its most confident value, and a "not found" never replaces a value found earlier.
-5. Stop when every required field is at least 0.8 confident (for the audit, every quote and URL must also check out against fetched pages), or when the budget runs out. A "not found" answer only counts from round 2 on.
+5. Stop when every required field is at least 0.9 confident (for the audit, every quote and URL must also check out against fetched pages), or when the budget runs out. A "not found" answer only counts from round 2 on.
 
 **Budgets** (per row, set in each job's `job.json`):
 - **Research:** 3 rounds, 10 pages.
@@ -148,7 +149,7 @@ To make the agent better at a job, add Markdown to its `context/` folder (worked
 ### Comparing models
 
 **Scoring:**
-- **Research answers** are scored against the answer key with the same `Evaluator` as the web app: exact match, or a close match when token F1 is at least 0.5.
+- **Research answers** are scored against the answer key with the same `Evaluator` as the web app: exact match, or a close match when token F1 is at least 0.5. Fields a job lists in `score_unordered` (the faculty job's two departments) count in either order, but each known value must still be found once.
 - **The audit has no human answer key yet,** so it reports cost, time, rounds, pages, data points, format errors, QA flags and Unclear answers, without ranking the models.
 
 **Options** for `python -m agents.bench`:
@@ -162,6 +163,8 @@ To make the agent better at a job, add Markdown to its `context/` folder (worked
 | `--workers` | `1` | models run in parallel (rows stay sequential within a model) |
 | `--publish` | off | also write `static/benchmark/latest.json`, which the overview page renders |
 | `--update` | off | with `--publish`, replace only the rows for the models re-run here |
+| `--confident` | `0.9` | stop once every required field is at least this confident |
+| `--rescore <run>` | off | re-score a saved run with today's answer keys and scoring, with no model calls (add `--publish` to publish it) |
 
 The default models are Claude Opus 5.5, Sonnet 5.5 and Haiku 5.5 (Anthropic API), and Nova Pro, DeepSeek V3.2 and gpt-oss-120b (Bedrock). The full run costs about $6.
 
@@ -170,6 +173,7 @@ The default models are Claude Opus 5.5, Sonnet 5.5 and Haiku 5.5 (Anthropic API)
 ```
 runs/<task>/<model>/<row>.json   answers, confidence, sources, every round's raw reply, usage, cost; written as each row finishes
 summary.json, summary.csv        one row per (task, model)
+summary.prev.json                the summary before the first --rescore
 leaderboard.md                   the same, as tables
 ```
 
@@ -245,7 +249,7 @@ Each module's docstring lists its components and what they do.
 | `us.amazon.nova-pro-v1:0` | Bedrock | AWS | Stronger Nova tier |
 | `us.anthropic.claude-haiku-4-5-20251001-v1:0` | Bedrock | AWS | Good at drafting *your own job* (clean configs) |
 | `us.anthropic.claude-sonnet-4-5-20250929-v1:0` | Bedrock | AWS | Marked *Legacy* by Bedrock: may refuse calls if unused for 30 days |
-| `deepseek.v3.2` | Bedrock | AWS | Open-weight; 81% in the benchmark at $0.013 per person |
+| `deepseek.v3.2` | Bedrock | AWS | Open-weight; 83% in the latest benchmark at $0.014 per person, but confidence is always 1.0 or low |
 | `openai.gpt-oss-120b-1:0`, `openai.gpt-oss-20b-1:0` | Bedrock | AWS | OpenAI open-weight. 20b often stops after reasoning with no answer |
 | `google.gemma-3-27b-it` | Bedrock | AWS | Google open-weight (Gemini itself is not on Bedrock) |
 | `us.meta.llama3-3-70b-instruct-v1:0` | Bedrock | AWS | Marked *Legacy* by Bedrock: may refuse calls |

@@ -567,7 +567,7 @@
                 const value = v == null ? '<span style="color:var(--faint)">…</span>' : url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(v)}</a>` : esc(v);
                 const truth = ev && ev.status !== 'no_ground_truth' && ev.symbol !== '🟢' ? `<span class="truth">answer key: ${esc(ev.ground_truth)}</span>` : '';
                 return `<tr><td class="f">${esc(f.label)}</td><td class="v">${value}${word ? `<span class="mark ${cls}">${word}</span>` : ''}${truth}</td>
-                    <td class="c">${c == null ? '' : `<span class="bar ${c < 0.8 ? 'low' : ''}" style="width:${Math.round(c * 40)}px"></span>${(+c).toFixed(1)}</td>`}</tr>`;
+                    <td class="c">${c == null ? '' : `<span class="bar ${c < 0.9 ? 'low' : ''}" style="width:${Math.round(c * 40)}px"></span>${(+c).toFixed(1)}</td>`}</tr>`;
             }).join('')}</table>`;
         }
 

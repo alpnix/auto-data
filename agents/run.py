@@ -81,7 +81,8 @@ def main():
             truth = task.reference.get(eid)
             if truth:
                 result["evaluation"] = evaluator.evaluate_entity(
-                    eid, result["answers"], truth, [{"key": f.key, "label": f.label} for f in task.fields])
+                    eid, result["answers"], truth, [{"key": f.key, "label": f.label} for f in task.fields],
+                    unordered=task.unordered)
         except Exception as e:   # one row failing must not end the run
             result = {"entity": entity, "entity_id": eid, "error": f"{type(e).__name__}: {e}"}
         path = folder / "rows" / f"{_slug(eid)}.json"

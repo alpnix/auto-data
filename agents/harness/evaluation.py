@@ -7,13 +7,15 @@ Metrics (SQuAD-style, after lower-casing and stripping punctuation/articles):
 
 Components:
   Evaluator.evaluate_field   one field -> {status, exact_match, f1_score, f1_match, symbol}
-  Evaluator.evaluate_entity  all configured fields for one entity + a summary block
+  Evaluator.evaluate_entity  all configured fields for one entity + a summary block; fields a job
+                             lists in `score_unordered` are matched to the known values in any order
   Evaluator.evaluate_batch   many entities (used by scripts/compare_results.py)
 """
 
 import re
 import string
 from collections import Counter
+from itertools import permutations
 from typing import Dict, List, Optional
 
 from agents.setup.config import get_entity_primary_value
@@ -57,13 +59,40 @@ class Evaluator:
             "symbol": "🟢" if exact else "🟡" if f1 >= F1_THRESHOLD else "🔴",
         }
 
-    def evaluate_entity(self, entity_name: str, extracted: Dict, truth: Dict, fields: List[Dict]) -> Dict:
+    @staticmethod
+    def _unordered_truth(extracted: Dict, truth: Dict, groups: List[List[str]]) -> Dict:
+        """For each group of interchangeable fields (e.g. department_1/department_2), pair the answers
+        with the known values in whichever order matches best. Only fields that have a known value are
+        re-paired, so an extra answer can never stand in for one the key doesn't have, and every known
+        value still has to be found once. Ties keep the original order."""
+        truth = dict(truth or {})
+        for group in groups or []:
+            keys = [k for k in group if str(truth.get(k) or "").strip()]
+            if len(keys) < 2:
+                continue
+
+            def rank(order):
+                rs = [Evaluator().evaluate_field(k, extracted.get(k), truth[t]) for k, t in zip(keys, order)]
+                return (sum(bool(r.get("exact_match") or r.get("f1_match")) for r in rs),
+                        sum(bool(r.get("exact_match")) for r in rs))
+
+            best = max(permutations(keys), key=rank)   # max keeps the first (original) order on a tie
+            original = {k: truth[k] for k in keys}
+            truth.update({k: original[t] for k, t in zip(keys, best)})
+        return truth
+
+    def evaluate_entity(self, entity_name: str, extracted: Dict, truth: Dict, fields: List[Dict],
+                        unordered: Optional[List[List[str]]] = None) -> Dict:
+        """`unordered`: groups of field keys scored as a set, in any order (a job's `score_unordered`)."""
         summary = {"total_fields": 0, "exact_matches": 0, "semantic_matches": 0, "misses": 0,
                    "missing": 0, "no_ground_truth": 0}
+        paired = self._unordered_truth(extracted, truth, unordered) if unordered else (truth or {})
         per_field = {}
         for f in fields:
             key = f["key"]
-            r = self.evaluate_field(key, extracted.get(key), (truth or {}).get(key))
+            r = self.evaluate_field(key, extracted.get(key), paired.get(key))
+            if paired.get(key) != (truth or {}).get(key):
+                r["paired_with"] = next(k for g in unordered for k in g if (truth or {}).get(k) == paired.get(key))
             per_field[key] = r
             summary["total_fields"] += 1
             if r["status"] == "no_ground_truth":
