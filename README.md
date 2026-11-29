@@ -55,7 +55,7 @@ cp .env.example .env          # fill in the keys you need (see below)
 python app.py                 # http://localhost:8080
 ```
 
-- **`/try`** (*try the agent*): pick one of C2i's jobs, or *Your own job*: upload a CSV and plain-English instructions and the setup agent drafts the job (rows, fields to collect, starting searches, and an answer key from any filled-in values) on the same page. Then keep or edit the rows and fields, pick a model and *Start*. Each row streams round by round: the answers so far with their confidence, answer-key matches, the coding status and evidence flags (audit), and the pages read. Results land in `results/runs/<timestamp>_<job>/`. Your own job is kept in your browser and sent with each run.
+- **`/try`** (*try it*): pick one of C2i's jobs, or *Your own job*: upload a CSV and plain-English instructions and the setup agent drafts the job (rows, fields to collect, starting searches, and an answer key from any filled-in values) on the same page. Then keep or edit the rows and fields, pick a model and *Start*. Each row streams round by round: the answers so far with their confidence, answer-key matches, the coding status and evidence flags (audit), and the pages read. Results land in `results/runs/<timestamp>_<job>/`. Your own job is kept in your browser and sent with each run.
 
 **Command line**
 
