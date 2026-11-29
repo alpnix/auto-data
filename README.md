@@ -11,7 +11,7 @@ auto-data hands that work to LLM agents. You bring the list (colleges, faculty, 
 | **Research** (`agents/research/`) | Any CSV + plain-English instructions → generated config → web search → vector store → RAG extraction → scored output. Built around entities like faculty members, departments and institutions. | `python app.py` (web UI) | a search key + any LLM |
 | **College audit** (`agents/audit/`) | Codes a website audit of colleges against a codebook: one college per conversation, Claude browses the official admissions and financial-aid sites and fills a 36-column workbook row (racial language, targeted outreach, fly-in programs, affordability promises, no-loan and need-blind policies), with every quote checked against the pages it read | `python -m agents.audit` (CLI) | `ANTHROPIC_API_KEY` only |
 
-**Try it online:** [auto-data-c2i.vercel.app](https://auto-data-c2i.vercel.app) is a hosted demo of the research agent. Bring your own keys (*keys* in the nav: one LLM key plus a Serper key); they stay in your browser and are sent only with your own requests. The demo runs up to 3 entities per run, keeps documents in memory instead of the vector store, and returns results as a download. For everything else, run it yourself (below).
+**Try it online:** [auto-data-c2i.vercel.app](https://auto-data-c2i.vercel.app) is a hosted demo of the research agent. Bring your own keys (the *API keys* step on the Setup page: pick a language model provider and a web search provider, e.g. Anthropic plus Serper); they stay in your browser and are sent only with your own requests. The demo runs up to 3 entities per run, keeps documents in memory instead of the vector store, and returns results as a download. For everything else, run it yourself (below).
 
 ---
 
@@ -64,7 +64,7 @@ DEEPSEEK_API_KEY=...
 OPENAI_API_KEY=...
 ```
 
-The research UI's model dropdowns only list models whose credentials are present. Keys entered under *keys* in the web UI are stored in your browser and override `.env` for your requests.
+The research UI's model dropdowns only list models whose credentials are present. Keys entered in the *API keys* step on the Setup page are stored in your browser and override `.env` for your requests.
 
 ### Hosted demo (Vercel)
 
@@ -111,7 +111,7 @@ data/
 scripts/                   research-run utilities (view_sessions.py, compare_results.py), deploy_vercel.sh
 deploy/                    hosted demo: requirements-vercel.txt (slim deps) + vercel.json
 templates/                 research UI pages
-static/                    shared CSS + auto-data.js (keys dialog, streamed runs, browser-side config)
+static/                    shared CSS + auto-data.js (API keys card, streamed runs, browser-side config)
 results/                   run outputs (git-ignored): research/<timestamp>/, audit/<timestamp>/
 ```
 

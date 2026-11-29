@@ -46,7 +46,8 @@
         .file-name { color: var(--accent-ink); font-weight: 500; }
         .file-size { color: var(--muted); margin-left: 8px; }
 
-        .extra-instructions, .actions, .log-section, .config-preview, .success-banner { grid-column: 1 / -1; }
+        .keys-card, .extra-instructions, .actions, .log-section, .config-preview, .success-banner { grid-column: 1 / -1; }
+        .keys-card { scroll-margin-top: 16px; }
 
         .schema-preview { display: none; margin-top: 12px; background: #fff; border: 1px solid var(--figure-border); border-radius: 8px; padding: 10px 12px; }
         .schema-preview.show { display: grid; grid-template-columns: auto 1fr; gap: 3px 14px; }
@@ -125,13 +126,19 @@
         <header class="page-head">
             <div class="kicker">Research agent · step 1 of 3</div>
             <h1>Pipeline setup</h1>
-            <p class="subtitle">Give the setup agent your research instructions and a dataset CSV. It writes the search plan, extraction fields and prompts into {% if hosted %}a pipeline config that is kept in your browser{% else %}<code>config/pipeline_config.py</code>{% endif %} for you to review before saving.</p>
+            <p class="subtitle">Add your API keys, then give the setup agent your research instructions and a dataset CSV. It writes the search plan, extraction fields and prompts into {% if hosted %}a pipeline config that is kept in your browser{% else %}<code>config/pipeline_config.py</code>{% endif %} for you to review before saving.</p>
         </header>
 
         <div class="setup-grid">
+            <!-- API keys (filled by AutoData.keysPanel) -->
+            <div class="card keys-card" id="keys">
+                <h2><span class="n">01</span>API keys{% if not hosted %} <span class="opt">(optional when running locally)</span>{% endif %}</h2>
+                <div id="keys-panel"></div>
+            </div>
+
             <!-- Instructions File -->
             <div class="card">
-                <h2><span class="n">01</span>Instructions document</h2>
+                <h2><span class="n">02</span>Instructions document</h2>
                 <div class="drop-zone" id="instructions-drop" onclick="document.getElementById('instructions-input').click()">
                     <div class="drop-icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg></div>
                     <div class="drop-text">Drop instructions file here</div>
@@ -152,7 +159,7 @@ Example:
 
             <!-- Dataset File -->
             <div class="card">
-                <h2><span class="n">02</span>Dataset schema (CSV)</h2>
+                <h2><span class="n">03</span>Dataset schema (CSV)</h2>
                 <div class="drop-zone" id="dataset-drop" onclick="document.getElementById('dataset-input').click()">
                     <div class="drop-icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M3 14h18M9 4v16M15 4v16"/></svg></div>
                     <div class="drop-text">Drop dataset CSV here</div>
@@ -182,7 +189,7 @@ Example:
 
             <!-- Extra Instructions -->
             <div class="card extra-instructions">
-                <h2><span class="n">03</span>Additional instructions <span class="opt">(optional)</span></h2>
+                <h2><span class="n">04</span>Additional instructions <span class="opt">(optional)</span></h2>
                 <textarea id="extra-instructions" placeholder="Add any extra guidance for the agent...
 
 Example:
@@ -248,13 +255,21 @@ Example:
                         select.appendChild(opt);
                     });
                 } else {
-                    select.innerHTML = '<option value="">No models: add a key</option>';
+                    select.innerHTML = '<option value="">No models: add a key above</option>';
                 }
             } catch (e) {
                 document.getElementById('setup-model-select').innerHTML = '<option value="">Error loading</option>';
             }
+            checkReady();
         }
 
+        AutoData.keysPanel(document.getElementById('keys-panel'));
+        if (location.hash === '#keys') {  // arrived from "add your keys": put the cursor in the first key
+            window.addEventListener('load', () => {
+                const first = document.querySelector('#keys-panel input');
+                if (first && !first.value) first.focus({ preventScroll: true });
+            });
+        }
         loadModels();
         document.addEventListener('autodata:keys', loadModels);
 
@@ -378,11 +393,16 @@ Example:
         function checkReady() {
             const hasInstructions = instructionsContent.trim().length > 0;
             const hasDataset = datasetContent.trim().length > 0;
+            const hasModel = !!document.getElementById('setup-model-select').value;
 
             const btn = document.getElementById('generate-btn');
             const status = document.getElementById('status-text');
+            if (btn.textContent === 'Generating...') return;  // key edits mid-run must not re-enable it
 
-            if (hasInstructions && hasDataset) {
+            if (hasInstructions && hasDataset && !hasModel) {
+                btn.disabled = true;
+                status.textContent = 'Add a language model key (step 01) to continue';
+            } else if (hasInstructions && hasDataset) {
                 btn.disabled = false;
                 status.textContent = 'Ready to generate configuration';
             } else if (hasInstructions) {
