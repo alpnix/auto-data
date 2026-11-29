@@ -10,9 +10,12 @@ Each round:
   4. merge (a field keeps its most confident value; "not found" never replaces a real value)
   5. stop when every required field is settled (confidence ≥ 0.8; a "not found" answer only from
      round 2 on; audit: every quote/URL checks out against fetched pages), or when the rounds,
-     pages or cost budget runs out, or when the model asks for nothing new.
+     pages or cost budget runs out, or when the model asks for nothing new, or (web app) when
+     another round would not finish before the caller's deadline.
 
 Code does all searching and fetching, so every model gets identical tools and budgets.
+Callers follow a run through `log` (one line per round, for terminals) and `on_round` (a dict
+per round: what was searched and opened, the answers so far, cost; the web app streams these).
 """
 
 import json
@@ -21,7 +24,7 @@ import time
 from typing import Callable, Dict, List, Optional, Tuple
 
 from agents.harness.task import Task, is_missing
-from agents.harness.tools import SERPER_USD_PER_CREDIT, WebTools
+from agents.harness.tools import WebTools
 from core.llm import estimate_cost
 
 CONFIDENT = 0.8
@@ -159,8 +162,10 @@ def _ask(client, system: str, prompt: str, max_tokens: int, keys: List[str]) -> 
 
 
 def run_entity(task: Task, entity: Dict, client, model: str, tools: WebTools,
-               log: Callable[[str], None] = print) -> Dict:
-    """Research one entity; returns answers, confidence, stop reason, usage and cost."""
+               log: Callable[[str], None] = print, on_round: Optional[Callable[[Dict], None]] = None,
+               deadline: Optional[float] = None) -> Dict:
+    """Research one entity; returns answers, confidence, stop reason, usage and cost.
+    `deadline` (a time.time() value): no new round starts unless it should finish before then."""
     b, keys = task.budget, [f.key for f in task.fields]
     system = task.instructions + PROTOCOL.replace("{queries}", str(b.queries_per_round)).replace("{urls}", str(b.pages_per_round))
     started = time.time()
@@ -174,10 +179,16 @@ def run_entity(task: Task, entity: Dict, client, model: str, tools: WebTools,
 
     def cost_so_far():
         llm = estimate_cost(model, client.usage)
-        return None if llm is None else llm + searches * SERPER_USD_PER_CREDIT
+        return None if llm is None else llm + searches * tools.usd_per_search
 
     round_no = 0
     for round_no in range(1, b.max_rounds + 1):
+        if deadline and round_no > 1:
+            per_round = (time.time() - started) / (round_no - 1)
+            if time.time() + per_round > deadline:
+                round_no -= 1
+                stop_reason = "time_limit"
+                break
         # 1. search, then choose pages: the ones asked for first, then top search hits
         hits = []
         round_queries = [q for q in dict.fromkeys(queries) if q and q not in searched][: b.queries_per_round]
@@ -216,9 +227,13 @@ def run_entity(task: Task, entity: Dict, client, model: str, tools: WebTools,
                            "opened": list(new_pages), "low_confidence": low, "reply_ok": bool(parsed),
                            "raw_reply": (raw or "")[:2000]})
         log(f"    round {round_no}: {len(hits)} hits, {len(new_pages)} pages, {len(low)} fields below {CONFIDENT}")
+        cost = cost_so_far()
+        if on_round:
+            on_round({"round": round_no, "max_rounds": b.max_rounds, "searched": round_queries,
+                      "opened": list(new_pages), "low_confidence": low, "reply_ok": bool(parsed),
+                      "answers": dict(answers), "confidence": dict(confidence), "cost_usd": cost})
 
         # 5. stop?
-        cost = cost_so_far()
         flags = []
         if task.evidence_flags:
             flags = task.evidence_flags({k: answers.get(k, "") for k in keys}, pages)
@@ -246,8 +261,8 @@ def run_entity(task: Task, entity: Dict, client, model: str, tools: WebTools,
         "answers": answers, "confidence": confidence, "stop_reason": stop_reason, "rounds": round_no,
         "searches": searches, "pages_opened": len(pages), "failed_fetches": failed_fetches,
         "bad_replies": bad_replies, "consulted": consulted, "usage": dict(client.usage),
-        "llm_cost_usd": llm_cost, "search_cost_usd": round(searches * SERPER_USD_PER_CREDIT, 6),
-        "cost_usd": None if llm_cost is None else round(llm_cost + searches * SERPER_USD_PER_CREDIT, 6),
+        "llm_cost_usd": llm_cost, "search_cost_usd": round(searches * tools.usd_per_search, 6),
+        "cost_usd": None if llm_cost is None else round(llm_cost + searches * tools.usd_per_search, 6),
         "seconds": round(time.time() - started, 1), "rounds_log": rounds_log,
     }
     if task.finalize:

@@ -12,6 +12,8 @@ from agents.harness.task import Budget, FieldSpec, Task
 
 
 class FakeTools:
+    usd_per_search = 0.001
+
     def __init__(self):
         self.searched, self.fetched = [], []
 
@@ -136,6 +138,25 @@ class LoopTests(unittest.TestCase):
         run_entity(make_task(), {"name": "Jane Doe"}, client, "test-model", tools, log=lambda *_: None)
         self.assertLessEqual(len(tools.fetched), 2)
         self.assertLessEqual(len(tools.searched), 2)
+
+
+class Progress(unittest.TestCase):
+    def test_on_round_reports_each_round(self):
+        rounds = []
+        run_entity(make_task(max_rounds=2), {"name": "Jane Doe"},
+                   FakeClient([reply("Cornell", 0.5, "x", 0.5)]), "m", FakeTools(),
+                   log=lambda m: None, on_round=rounds.append)
+        self.assertEqual([r["round"] for r in rounds], [1, 2])
+        self.assertEqual(rounds[0]["answers"]["phd"], "Cornell")
+        self.assertIn("cost_usd", rounds[0])
+
+    def test_deadline_stops_before_a_round_that_would_not_finish(self):
+        import time
+        result = run_entity(make_task(max_rounds=3), {"name": "Jane Doe"},
+                            FakeClient([reply("Cornell", 0.5, "x", 0.5)]), "m", FakeTools(),
+                            log=lambda m: None, deadline=time.time() - 1)
+        self.assertEqual(result["stop_reason"], "time_limit")
+        self.assertEqual(result["rounds"], 1)     # the first round always runs
 
 
 if __name__ == "__main__":
