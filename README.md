@@ -21,8 +21,8 @@ Two jobs, both from C2i studies, ship today:
 
 | Job | What it collects | Rows | Checked by |
 |---|---|---|---|
-| **Research** | Facts about any list of people or institutions, defined by a CSV and plain-English instructions: a faculty member's PhD, rank, email, departments | 99 Amherst College faculty (`data/faculty/`) | Comparison with the values already in the dataset: exact match, or a close match when token F1 is at least 0.5 |
-| **Audit** | Coded judgments against C2i's codebook (racial language, targeted outreach, fly-in programs, affordability promises, no-loan and need-blind policies), each backed by a word-for-word quote | 78 selective colleges (`data/college_audit/`) | The codebook's format rules, plus quotes and URLs that must match pages the agent opened. There is no human answer key yet |
+| **Research** | Facts about any list of people or institutions, defined by a CSV and plain-English instructions: a faculty member's PhD, rank, email, departments | 99 Amherst College faculty (`jobs/faculty/`) | Comparison with the values already in the dataset: exact match, or a close match when token F1 is at least 0.5 |
+| **Audit** | Coded judgments against C2i's codebook (racial language, targeted outreach, fly-in programs, affordability promises, no-loan and need-blind policies), each backed by a word-for-word quote | 78 selective colleges (`jobs/college-audit/`) | The codebook's format rules, plus quotes and URLs that must match pages the agent opened. There is no human answer key yet |
 
 A new C2i question becomes a new job, not a new agent. Examples: financial aid during COVID, test-optional admissions, dining options, esports programs. Each one needs a dataset and a job definition (see [Defining a job](#defining-a-job)).
 
@@ -125,21 +125,25 @@ Code does all the searching and page fetching, so every model gets identical too
 
 ### Defining a job
 
-A job is a folder of plain files under `jobs/<name>/`, loaded by `agents/harness/jobs.py` into a `Task` (`agents/harness/task.py`):
+A job is one self-contained folder of plain files under `jobs/<name>/`, loaded by `agents/harness/jobs.py` into a `Task` (`agents/harness/task.py`). **To add a job, add a folder; no Python changes.** [`jobs/README.md`](jobs/README.md) is the how-to, with every `job.json` key.
 
 ```
 jobs/<name>/
-  job.json         title, summary, kind, rows (a CSV and its columns), fields, starting searches and URLs,
-                   budget, answer key columns, and optionally the name of built-in checks
-  instructions.md  the instructions the agent works under (any Markdown files job.json lists)
+  job.json         title, summary, rows (dataset + input columns), fields, starting searches and URLs,
+                   budget, answer key, and optionally the name of built-in checks
+  instructions.md  the instructions the agent works under
+  <dataset>        the rows: .csv, .xlsx or .json
+  <answer key>     optional: known values, in the dataset's own columns or a separate .csv/.xlsx/.json
   context/*.md     optional reference material, appended to the instructions in file-name order
   fields.json      optional: the fields, when there are too many for job.json
 ```
 
-- **`jobs/faculty/`** reads its rows and answer key from `data/faculty/faculty_dataset_100.csv`.
-- **`jobs/college-audit/`** uses the C2i codebook (`data/college_audit/instructions.md`) as its instructions, and the fields, allowed values and colleges exported from the workbook (`python -m agents.audit.workbook` rewrites `fields.json` and `data/college_audit/colleges.csv` after the workbook changes). Its checks (`agents/audit/validate.py`) build the workbook row, check formats and allowed values, and require every quote and URL to match a page the agent opened.
+Without a `fields` list, every dataset column that isn't an input becomes a field, and its filled-in values become the answer key. A folder that fails to load is skipped with a warning; the other jobs still load. Files named in `job.json` must be inside the job's folder.
 
-To make the agent better at a job, add Markdown to its `context/` folder (worked examples, notes on hard cases, glossaries); no code changes. To add a job, add a folder. A run can override a job's rows and fields: on `/try`, with `python -m agents.run --ids/--limit/--fields`, or with `load_job(name, rows=..., fields=...)`. Checks only look at the columns a run actually collects.
+- **`jobs/faculty/`** reads its rows and answer key from `faculty_dataset_100.csv`.
+- **`jobs/college-audit/`** uses the C2i codebook (`instructions.md`) as its instructions, and the fields, allowed values and colleges exported from `workbook.xlsx` (`python -m agents.audit.workbook` rewrites `fields.json` and `colleges.csv` after the workbook changes). Its checks (`agents/audit/checks.py`, `validate.py`) build the workbook row, check formats and allowed values, and require every quote and URL to match a page the agent opened. Checks are the one place a job uses code: a job file can only name them.
+
+To make the agent better at a job, add Markdown to its `context/` folder (worked examples, notes on hard cases, glossaries); no code changes. A run can override a job's rows and fields: on `/try`, with `python -m agents.run --ids/--limit/--fields`, or with `load_job(name, rows=..., fields=...)`. Checks only look at the columns a run actually collects.
 
 ### Comparing models
 
@@ -206,16 +210,14 @@ agents/
     setup_agent.py         the LLM drafts, code injects the data-bearing sections
     config.py              load that config, or parse a submitted one as data (never executed)
   audit/                   the college audit's code
+    checks.py              the "college_audit" checks a job can name
     validate.py            final row, allowed-value / format checks and evidence QA (quotes, URLs)
     workbook.py            the C2i workbook: export the job's fields + colleges, write coded copies
 
-jobs/                      built-in jobs (see "Defining a job")
-  faculty/                 job.json + instructions.md
-  college-audit/           job.json + fields.json (exported from the workbook) + context/
-
-data/
-  faculty/                 faculty_dataset_100.csv: rows and answer key for the faculty job
-  college_audit/           C2i codebook: instructions.md, workbook.xlsx, colleges.csv (exported)
+jobs/                      one folder per job, with its own data (README.md: how to add one)
+  faculty/                 job.json, instructions.md, faculty_dataset_100.csv (rows + answer key), source-brief.txt
+  college-audit/           job.json, instructions.md (C2i codebook), workbook.xlsx, fields.json + colleges.csv
+                           (exported from the workbook), context/
 
 tests/                     offline tests: the loop (test_harness), the job loader (test_jobs), own-job CSVs (test_setup)
 docs/research-log.md       dated history of every run (the site shows only the latest)

@@ -19,7 +19,7 @@ every dataset column that is not a row input (rows.columns) becomes a field to f
 filled-in values become the answer key. A folder that fails to load is skipped with a warning,
 so one bad job never hides the others. File references must stay inside the job's folder.
 
-A run can override a job's rows and fields (the web app's Run page does): rows replace the
+A run can override a job's rows and fields (the web app's /try page does): rows replace the
 default rows, and fields replace the default fields (any default key keeps its description and
 allowed values, new keys are added). A job can also come from a Setup-page config (job_from_config)
 or from a browser (job_from_spec with trusted=False): those are pure data, never file paths or code.

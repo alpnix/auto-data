@@ -1,5 +1,5 @@
 """
-Run the data agent on a job from the command line (the web app's Run page, without the page).
+Run the data agent on a job from the command line (the web app's /try page, without the page).
 
   python -m agents.run --list                                          the built-in jobs
   python -m agents.run --job college-audit --ids C001,C014             two colleges
