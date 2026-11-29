@@ -7,6 +7,7 @@ jobs/faculty, --task audit runs jobs/college-audit.
   python -m agents.bench --task audit --ids C001 --models claude-haiku-5-5,deepseek.v3.2
   python -m agents.bench --task both --publish        # also write static/benchmark/latest.json for /benchmark
   python -m agents.bench --rescore results/benchmark/<run>   # re-score a saved run with today's scoring
+  python -m agents.bench --rescore results/benchmark/<run> --publish   # ...and publish it as the snapshot
 
 Research is scored against the faculty job's answer key (exact match + token F1, the same
 Evaluator the web app uses). The audit has no human answer key yet, so it is compared on cost,
@@ -156,13 +157,55 @@ def write_outputs(out: Path, meta: dict, summaries: list):
     print("\n" + board)
 
 
-def rescore(folder: Path):
+# Confidence bands for the calibration figure: how often a model's final answer was right when it
+# reported this much confidence. The top two bands sit above the stop threshold.
+CONFIDENCE_BANDS = [("below 0.8", 0.0, 0.8), ("0.8–0.89", 0.8, 0.9), ("0.9–0.99", 0.9, 1.0), ("1.0", 1.0, 1.01)]
+
+
+def publish(meta: dict, summaries: list, all_results: dict, update: bool = False):
+    """Write the snapshot the overview page renders: summaries, per-field counts and calibration."""
+    per_field, calibration = {}, {}
+    for (tname, model), results in all_results.items():
+        if tname != "research":
+            continue
+        bands = calibration.setdefault(model, {b: [0, 0] for b, _, _ in CONFIDENCE_BANDS})
+        for r in results:
+            for k, fr in (r.get("score", {}).get("fields") or {}).items():
+                if fr["truth"] in (None, ""):
+                    continue
+                ok = fr["symbol"] in ("🟢", "🟡")
+                c = per_field.setdefault(model, {}).setdefault(k, [0, 0])
+                c[0] += ok
+                c[1] += 1
+                conf = float((r.get("confidence") or {}).get(k, 0.0) or 0.0)
+                band = next(b for b, lo, hi in CONFIDENCE_BANDS if lo <= conf < hi)
+                bands[band][0] += ok
+                bands[band][1] += 1
+    snapshot = {"meta": meta, "summaries": summaries, "research_per_field": per_field,
+                "research_calibration": calibration}
+    if update and SNAPSHOT.exists():
+        old = json.loads(SNAPSHOT.read_text())
+        rerun = {(s["task"], s["model"]) for s in summaries}
+        kept = [s for s in old.get("summaries", []) if (s["task"], s["model"]) not in rerun]
+        keep = lambda block: {m: v for m, v in old.get(block, {}).items() if ("research", m) not in rerun}
+        snapshot = {"meta": {**old.get("meta", {}), "updated": meta["started"],
+                             "rerun": sorted(set(old.get("meta", {}).get("rerun", []))
+                                             | {f"{MODEL_CONFIGS[m]['label']} ({t})" for t, m in rerun})},
+                    "summaries": kept + summaries,
+                    "research_per_field": {**keep("research_per_field"), **per_field},
+                    "research_calibration": {**keep("research_calibration"), **calibration}}
+    SNAPSHOT.parent.mkdir(parents=True, exist_ok=True)
+    SNAPSHOT.write_text(json.dumps(snapshot, indent=2, default=str))
+    print(f"Published snapshot -> {SNAPSHOT.relative_to(ROOT)}")
+
+
+def rescore(folder: Path, publish_snapshot: bool = False):
     """Re-score every saved entity of a run with the current answer keys and scoring rules.
     The answers are not touched; the first rescore keeps the old summary as summary.prev.json."""
     meta = json.loads((folder / "summary.json").read_text())["meta"]
     if not (folder / "summary.prev.json").exists():
         (folder / "summary.prev.json").write_text((folder / "summary.json").read_text())
-    summaries = []
+    summaries, all_results = [], {}
     for task_dir in sorted(p for p in (folder / "runs").iterdir() if p.is_dir()):
         task = load_job(JOBS[task_dir.name])
         for model_dir in sorted(p for p in task_dir.iterdir() if p.is_dir()):
@@ -175,8 +218,11 @@ def rescore(folder: Path):
                 results.append(r)
             model = next((r["model"] for r in results if r.get("model")), model_dir.name)
             summaries.append(summarize(task.name, model, results))
+            all_results[(task.name, model)] = results
     meta["rescored"] = datetime.now().strftime("%Y-%m-%d %H:%M")
     write_outputs(folder, meta, summaries)
+    if publish_snapshot:
+        publish(meta, summaries, all_results)
 
 
 def main():
@@ -196,7 +242,7 @@ def main():
                     help="re-score a saved run (results/benchmark/<run>) with today's answer keys and scoring; no model calls")
     args = ap.parse_args()
     if args.rescore:
-        return rescore(args.rescore)
+        return rescore(args.rescore, publish_snapshot=args.publish)
     harness_loop.CONFIDENT = args.confident
 
     models = [m.strip() for m in args.models.split(",") if m.strip()]
@@ -253,31 +299,7 @@ def main():
     write_outputs(out, meta, summaries)
 
     if args.publish:
-        per_field = {}
-        for (tname, model), results in all_results.items():
-            if tname != "research":
-                continue
-            for r in results:
-                for k, fr in (r.get("score", {}).get("fields") or {}).items():
-                    if fr["truth"] in (None, ""):
-                        continue
-                    c = per_field.setdefault(model, {}).setdefault(k, [0, 0])
-                    c[0] += fr["symbol"] in ("🟢", "🟡")
-                    c[1] += 1
-        snapshot = {"meta": meta, "summaries": summaries, "research_per_field": per_field}
-        if args.update and SNAPSHOT.exists():
-            old = json.loads(SNAPSHOT.read_text())
-            rerun = {(s["task"], s["model"]) for s in summaries}
-            kept = [s for s in old.get("summaries", []) if (s["task"], s["model"]) not in rerun]
-            old_fields = {m: v for m, v in old.get("research_per_field", {}).items()
-                          if ("research", m) not in rerun}
-            snapshot = {"meta": {**old.get("meta", {}), "updated": meta["started"],
-                                 "rerun": sorted(set(old.get("meta", {}).get("rerun", []))
-                                                 | {f"{MODEL_CONFIGS[m]['label']} ({t})" for t, m in rerun})},
-                        "summaries": kept + summaries, "research_per_field": {**old_fields, **per_field}}
-        SNAPSHOT.parent.mkdir(parents=True, exist_ok=True)
-        SNAPSHOT.write_text(json.dumps(snapshot, indent=2, default=str))
-        print(f"Published snapshot -> {SNAPSHOT.relative_to(ROOT)}")
+        publish(meta, summaries, all_results, update=args.update)
 
 
 if __name__ == "__main__":
