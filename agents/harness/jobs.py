@@ -270,7 +270,7 @@ def job_from_config(config, name: str = "custom") -> Dict:
     rows = [dict(e) for e in getattr(config, "TARGET_ENTITIES", []) if isinstance(e, dict)]
     return {
         "name": name, "title": dataset.replace("_", " ").capitalize(), "summary": description, "kind": "research",
-        "row_label": schema.get("primary_field", "row"),
+        "row_label": "row",
         "rows": {"id": schema.get("primary_field"), "column_names": schema.get("fields", [])},
         "rows_data": rows,
         "answer_key_data": dict(getattr(config, "GROUND_TRUTH", {}) or {}),

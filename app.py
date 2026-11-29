@@ -147,7 +147,8 @@ def _spec_defaults(spec):
     columns = list(dict.fromkeys(k for r in spec["rows_data"] for k in r)) or ["name"]
     return _job_payload("custom", spec["title"], spec["summary"], spec["kind"], spec["rows_data"],
                         [{"key": f.key, "label": f.label, "description": f.description} for f in task.fields],
-                        {"row_columns": columns, "id_column": (spec.get("rows") or {}).get("id") or columns[0]})
+                        {"row_columns": columns, "id_column": (spec.get("rows") or {}).get("id") or columns[0],
+                         "row_label": spec["row_label"], "has_answer_key": bool(task.reference)})
 
 
 @app.route("/api/jobs/<name>")

@@ -269,8 +269,8 @@
             state.rows = state.defaults.rows.slice(0, startRows()).map(r => ({ ...r }));
             const d = state.defaults, label = d.row_label || 'row';
             $('rows-note').textContent = `(up to ${d.max_rows} per run${AutoData.hosted ? ' on the hosted demo' : ''})`;
-            $('rows-hint').textContent = `Each row is one ${label} the agent researches. These are the first ${state.rows.length} of the job's ${d.rows.length}; edit them or add your own.`
-                + (d.id_column && columns().includes(d.id_column) ? ` Leave ${d.id_column} blank to number new rows.` : '')
+            $('rows-hint').textContent = (label === 'row' ? 'The agent researches each row on its own.' : `Each row is one ${label} the agent researches.`) + ` These are the first ${state.rows.length} of the job's ${d.rows.length}; edit them or add your own.`
+                + (/(^|_)id$/i.test(d.id_column || '') && columns().includes(d.id_column) ? ` Leave ${d.id_column} blank to number new rows.` : '')
                 + (d.has_answer_key ? ' Rows from the job are scored against its answer key.' : '');
             const display = columns().find(c => /name/i.test(c) && c !== d.id_column) || columns().find(c => c !== d.id_column) || columns()[0];
             $('paste-col').textContent = display;
