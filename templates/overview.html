@@ -105,6 +105,8 @@
         table.heat th { font-weight: 500; font-size: 12px; color: var(--text-2); padding: 4px 6px; text-align: center; line-height: 1.3; }
         table.heat th.row { text-align: left; white-space: nowrap; }
         table.heat td { text-align: center; padding: 7px 4px; border-radius: 4px; }
+        table.heat td.empty { color: var(--muted); background: transparent; }
+        table.heat td .sub { display: block; font-size: 10.5px; opacity: 0.8; }
 
         .try { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 8px auto 28px; }
         .prose .try a { display: block; color: var(--text); border: 1px solid var(--figure-border); border-radius: 10px; padding: 14px 16px; background: var(--surface); transition: border-color 0.15s; }
@@ -148,7 +150,7 @@
     <div class="inner">
         <div><h4>Authors</h4><p class="who">Alp Niksarlı</p><p class="who">Dmytro Kurdydyk</p></div>
         <div><h4>Affiliation</h4><p>C2i, Davidson College</p></div>
-        <div><h4>Updated</h4><p>Nov. 28, 2026</p></div>
+        <div><h4>Updated</h4><p>Nov. 29, 2026</p></div>
         <div><h4>Code</h4><p><a href="https://github.com/alpnix/auto-data" target="_blank" rel="noopener">alpnix/auto-data</a></p></div>
     </div>
 </div>
@@ -160,6 +162,7 @@
         <ul>
             <li><b>One agent loop handles two very different jobs:</b> looking up facts about faculty, and coding colleges against a research codebook. Every value comes with the URL it was taken from.</li>
             <li id="tldr-bench"><b>Six models were compared</b> on the same 20 faculty, with the same tools and budget.</li>
+            <li><b>The Claude models know when they are right.</b> Their answers rated 0.8 or higher matched the answer key 98–99% of the time; answers rated lower, only 28–42%.</li>
             <li><b>The college audit is harder to judge.</b> Every quote is checked word for word against the pages the agent opened, but the codes have not been compared with human coders yet.</li>
             <li><b>Work in progress.</b> Samples are small, and the methods and numbers will change as the work continues.</li>
         </ul>
@@ -224,7 +227,7 @@
             <div class="step"><span class="num">05</span><span class="t">Write</span><span class="d">Saves the row with a source URL for every value. Rows that fail a check are marked for human review.</span><span class="tag">output</span></div>
         </div>
         <div class="loopback" aria-hidden="true"></div>
-        <p class="loopback-note"><b>Repeat</b> from step 1 while any field is below 0.8 confidence and budget remains (research: 3 rounds and 10 pages; audit: 5 rounds and 25 pages; $0.50 per row).</p>
+        <p class="loopback-note"><b>Repeat</b> from step 1 while any field is below 0.9 confidence and budget remains (research: 3 rounds and 10 pages; audit: 5 rounds and 25 pages; $0.50 per row).</p>
         <div class="legend">
             <span><i class="llm"></i>model step</span>
             <span><i class="check"></i>automatic check</span>
@@ -249,7 +252,7 @@
                 <p>Collects facts about any list of people or institutions. A setup step turns a CSV and plain-English instructions into the fields to fill and the starting searches.</p>
                 <dl>
                     <dt>Test data</dt><dd>99 Amherst College faculty from a C2i study, with PhD, bachelor's, alum status, email, rank, gender, departments and profile link already filled in</dd>
-                    <dt>Scored by</dt><dd>comparison with the dataset's values, counting exact matches and close matches where most words agree</dd>
+                    <dt>Scored by</dt><dd>comparison with the dataset's values, counting exact matches and close matches where most words agree; a person's two departments count in either order</dd>
                 </dl>
             </div>
         </div>
@@ -287,17 +290,25 @@
         <div class="fig-title"><span class="n">Fig 2.</span> Accuracy against cost per person</div>
         <div class="chart-scroll" id="fig-scatter"></div>
         <figcaption>
-            <b>Accuracy rises with cost, but not evenly.</b> Cost is on a log scale. The Claude models are the
-            most accurate, and Haiku 5.5 comes close to Opus 5.5 for about an eighth of the price. Web search
-            costs about half a cent per person for every model, so for the cheapest models it is nearly the whole bill.
+            <b>Above about a cent per person, more money buys little accuracy.</b> Cost is on a log scale.
+            Opus 5.5, Sonnet 5.5, DeepSeek V3.2 and Haiku 5.5 finished within 7 fields of each other, while
+            Haiku 5.5 costs about an eighth as much as Opus 5.5. Web search costs about half a cent per person
+            for every model, so for the cheapest models it is nearly the whole bill.
         </figcaption>
     </figure>
 
     <p>
-        Accuracy is only half the story; how a model fails matters too. Sonnet 5.5 and gpt-oss-120b tend to
-        leave a field blank when they are unsure, while Nova Pro and DeepSeek V3.2 answer more often and are
-        wrong more often. For a research team a blank is cheaper than a wrong value that looks right, because
-        it is obvious what to check.
+        The order of those four is not settled. Across three runs of this same comparison, scored the same way,
+        a model's total moved by up to 11 fields between runs (Haiku 5.5, 146 to 157), more than the gaps between them; DeepSeek V3.2 was the steadiest, within 1 field.
+        gpt-oss-120b moved by 31: in this run it often stopped after one round and left whole rows blank.
+    </p>
+    <p>
+        Accuracy is only half the story; how a model fails matters too. Opus 5.5 and Sonnet 5.5 gave a wrong
+        value only 2 or 3 times out of 177, leaving a field blank when unsure, while DeepSeek V3.2 and Nova Pro
+        answer more often and were wrong 16 and 19 times. Three of Haiku 5.5's 10 wrong answers were right
+        values with notes written into the cell ("Henan Normal University (B.A., …, per Amherst profile
+        snippet)"), which still counts as wrong because the cell can't be used as data. For a research team a
+        blank is cheaper than a wrong value that looks right, because it is obvious what to check.
     </p>
 
     <figure class="fig wide" id="fig-3">
@@ -305,10 +316,38 @@
         <div class="chart-scroll" id="fig-fields"></div>
         <figcaption>
             <b>PhD, alum status and profile link are easy for every model; email, rank and the second department
-            separate them.</b> Darker cells mean more of the 20 faculty were answered correctly. A missed email is
-            almost always left blank rather than guessed, since addresses rarely appear in search results and
-            amherst.edu blocks the page downloads that would show them. For rank, several models write
-            "Professor" where the dataset expects "Full". Only 17 of the 20 faculty have a second department.
+            separate them.</b> Darker cells mean more of the 20 faculty were answered correctly.
+            <b>Email shows how literally a model reads its instructions.</b> amherst.edu blocks the page
+            downloads that would show addresses, but every address follows the profile page's name
+            (…/facstaff/jdoe is jdoe@amherst.edu). DeepSeek V3.2, Nova Pro and Haiku 5.5 usually build the address
+            from that pattern; Sonnet 5.5 and gpt-oss-120b write "Not available", as the instruction to use only
+            what the sources state asks. For rank, the Bedrock models often write "Professor" where the dataset
+            expects "Full". A person's two departments count in either order; 17 of the 20 faculty have a second one.
+        </figcaption>
+    </figure>
+
+    <h3>Does a model know when it is right?</h3>
+    <p id="calib-text">
+        Every answer comes with the model's own confidence, from 0 to 1, and the loop uses it to decide when to
+        stop. Figure 4 checks it against the answer key. For the three Claude models it is a reliable guide:
+        answers rated 0.8 or higher were right 98–99% of the time, and answers rated lower only 28–42% of the time.
+        DeepSeek V3.2 and Nova Pro only ever report 1.0 or something below 0.8, and 10–14% of their 1.0s were
+        wrong, so for them confidence works as a yes/no flag rather than a measure.
+    </p>
+    <p>
+        The stop threshold itself rarely decides anything. 114 of the 120 research rows ended because the model
+        stopped asking for searches, not because every field reached 0.9, and in a separate test raising the
+        threshold from 0.8 to 0.9 changed none of 138 rows. The low-confidence answers are where more searching
+        should help, so the next step is to make the loop keep working on them.
+    </p>
+
+    <figure class="fig wide" id="fig-4">
+        <div class="fig-title"><span class="n">Fig 4.</span> Correct answers by the model's own confidence</div>
+        <div class="chart-scroll" id="fig-calibration"></div>
+        <figcaption id="calib-caption">
+            <b>For the Claude models, high confidence means a right answer.</b> Each cell is the share of a model's
+            final answers at that confidence that matched the answer key, with the count below. Darker cells mean a
+            larger share was right; "–" means the model never reported that confidence. The loop stops at 0.9.
         </figcaption>
     </figure>
 
@@ -318,10 +357,11 @@
 
     <h2 id="limits">Limitations</h2>
     <ul>
-        <li><b>Small samples, one run each.</b> The research comparison rests on 177 scored fields per model from 20 faculty at a single college. Two or three fields either way are within run-to-run noise.</li>
+        <li><b>Small samples.</b> The research comparison rests on 177 scored fields per model from 20 faculty at a single college. Repeating the same run moved a model's total by up to 11 fields, so smaller gaps are noise.</li>
         <li><b>Some pages are off limits.</b> amherst.edu refuses automated page downloads, so the research job often worked from search-result snippets rather than full faculty pages. Every model faced the same limit.</li>
         <li><b>Audit accuracy is not measured.</b> No college has been coded by a person yet, so audit results describe effort and cost, not correctness.</li>
-        <li><b>Confidence is self-reported.</b> The loop stops when the model says it is at least 0.8 sure; whether that matches real accuracy has not been checked.</li>
+        <li><b>Confidence is self-reported.</b> It tracks accuracy well for the Claude models and poorly for DeepSeek V3.2 and Nova Pro (Fig 4), and the loop does not yet act on it beyond stopping.</li>
+        <li><b>The answer key is not perfect.</b> It is a snapshot made by people: two ranks were out of date and were corrected after a hand check, and it follows rules the instructions never state, such as coding "Anthropology and Sociology" as two departments. Models can lose points for these.</li>
         <li><b>Costs are estimates</b> from list prices, web search included. The $0.50 cap is checked after each round, so the last round can go over it.</li>
     </ul>
 
@@ -329,8 +369,8 @@
     <ol>
         <li><b>Test the research job on more datasets.</b> Faculty data is one kind of higher-education research. The next step is to collect more "golden" datasets like it, already filled in by researchers, and check the agent against each: for example, financial-aid changes during COVID, test-optional (SAT/ACT) policies during COVID, campus dining and meal-plan options, and college gaming and esports programs.</li>
         <li>Have people code 10–15 colleges so audit answers can be scored, then decide on a full 78-college run.</li>
-        <li>Repeat the comparison three times for the strongest models to measure run-to-run variation, then run the best-value model on all 99 faculty.</li>
-        <li>Check whether the models' self-reported confidence predicts which answers are right.</li>
+        <li>Make the loop act on low confidence: keep searching while a field is below the threshold, rather than stopping when the model asks for nothing more, and measure what that adds in accuracy and cost.</li>
+        <li>Write the answer key's unstated rules (department order, combined departments, which affiliations count) into the job's instructions, then run the best-value model on all 99 faculty.</li>
     </ol>
     <p>
         For now a person stays in the loop: every row comes with its sources, and anything uncertain or
@@ -389,10 +429,24 @@
             });
             g += `<text x="${(L + W - R) / 2}" y="${H - 8}" text-anchor="middle" font-size="12" fill="var(--text-2)">cost per person (log scale)</text>`;
             g += `<text x="14" y="${(T + H - B) / 2}" text-anchor="middle" font-size="12" fill="var(--text-2)" transform="rotate(-90 14 ${(T + H - B) / 2})">correct</text>`;
-            rows.forEach((s) => {
-                const cx = X(s.cost_per_entity_usd), cy = Y(s.accuracy), c = isClaude(s) ? "var(--series-a)" : "var(--series-b)";
+            // Labels: try right, left, above, below each point; take the first spot that overlaps no point and
+            // no label placed so far (boxes are estimated from the text length).
+            const pts = rows.map((s) => ({ s, cx: X(s.cost_per_entity_usd), cy: Y(s.accuracy), w: short(s).length * 6.8 }));
+            const placed = [];
+            const hits = (a, b) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+            const dots = pts.map((q) => ({ x0: q.cx - 7, x1: q.cx + 7, y0: q.cy - 7, y1: q.cy + 7 }));
+            pts.forEach((p, i) => {
+                const { s, cx, cy, w } = p, c = isClaude(s) ? "var(--series-a)" : "var(--series-b)";
+                const spots = [
+                    { x: cx + 10, y: cy + 4, a: "start", box: { x0: cx + 9, x1: cx + 11 + w, y0: cy - 8, y1: cy + 7 } },
+                    { x: cx - 10, y: cy + 4, a: "end", box: { x0: cx - 11 - w, x1: cx - 9, y0: cy - 8, y1: cy + 7 } },
+                    { x: cx, y: cy - 12, a: "middle", box: { x0: cx - w / 2, x1: cx + w / 2, y0: cy - 24, y1: cy - 9 } },
+                    { x: cx, y: cy + 21, a: "middle", box: { x0: cx - w / 2, x1: cx + w / 2, y0: cy + 9, y1: cy + 24 } },
+                ];
+                const spot = spots.find((o) => !dots.some((d, j) => j !== i && hits(o.box, d)) && !placed.some((b) => hits(o.box, b))) || spots[0];
+                placed.push(spot.box);
                 g += `<circle cx="${cx}" cy="${cy}" r="6" fill="${c}" stroke="var(--surface)" stroke-width="1.5"><title>${esc(short(s))}: ${pct(s.accuracy)} correct, ${usd(s.cost_per_entity_usd)} per person</title></circle>` +
-                     `<text x="${cx + 10}" y="${cy + 4}" font-size="12.5" fill="var(--text)">${esc(short(s))}</text>`;
+                     `<text x="${spot.x}" y="${spot.y}" font-size="12.5" fill="var(--text)" text-anchor="${spot.a}">${esc(short(s))}</text>`;
             });
             const lx = W - R + 34;
             g += `<circle cx="${lx}" cy="${T + 10}" r="5" fill="var(--series-a)"/><text x="${lx + 10}" y="${T + 14}" font-size="12" fill="var(--text-2)">Anthropic API</text>` +
@@ -418,6 +472,22 @@
             document.getElementById("fig-fields").innerHTML = h + `</tbody></table>`;
         }
 
+        function calibrationTable(rows, calib) {
+            const models = rows.filter((s) => calib[s.model]);
+            if (!models.length) { document.getElementById("fig-4").style.display = "none"; return; }
+            const bands = Object.keys(calib[models[0].model]);
+            let h = `<table class="heat"><thead><tr><th class="row">confidence</th>${models.map((s) => `<th>${esc(short(s))}</th>`).join("")}</tr></thead><tbody>`;
+            bands.forEach((b) => {
+                h += `<tr><th class="row">${esc(b)}</th>` + models.map((s) => {
+                    const [ok, n] = calib[s.model][b] || [0, 0];
+                    if (!n) return `<td class="empty" title="${esc(short(s))} never reported ${esc(b)}">–</td>`;
+                    const f = ok / n, mix = Math.round(10 + f * 75);
+                    return `<td style="background: color-mix(in srgb, var(--accent) ${mix}%, var(--surface)); color: ${f > 0.55 ? "#fff" : "var(--text)"}" title="${esc(short(s))} · confidence ${esc(b)}: ${ok} of ${n} right">${Math.round(f * 100)}% <span class="sub">${ok}/${n}</span></td>`;
+                }).join("") + `</tr>`;
+            });
+            document.getElementById("fig-calibration").innerHTML = h + `</tbody></table>`;
+        }
+
         fetch(url).then((r) => r.ok ? r.json() : Promise.reject()).then((data) => {
             const all = data.summaries || [];
             const research = all.filter((s) => s.task === "research" && !s.errors)
@@ -435,7 +505,7 @@
                 <td class="num${s.cost_per_entity_usd === bCost ? " best" : ""}">${usd(s.cost_per_entity_usd)}</td>
                 <td class="num">${sec(s.avg_seconds)}</td><td class="num">${s.avg_rounds ?? "–"}</td></tr>`).join("")
                 || `<tr><td colspan="8" class="muted-cell">No research results published yet.</td></tr>`;
-            if (research.length) { scatter(research); fieldTable(research, data.research_per_field || {}); }
+            if (research.length) { scatter(research); fieldTable(research, data.research_per_field || {}); calibrationTable(research, data.research_calibration || {}); }
 
             // Audit: no answer key, so a paragraph on effort and cost instead of a ranking table.
             if (audit.length) {
