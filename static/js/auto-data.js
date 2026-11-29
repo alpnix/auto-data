@@ -12,7 +12,7 @@
 (function () {
     const KEYS_STORE = 'auto-data.keys';
     const CONFIG_STORE = 'auto-data.config';
-    const REPO = 'https://github.com/alpnix/c2i-data-collection';
+    const REPO = 'https://github.com/alpnix/auto-data';
     const flags = window.AUTO_DATA || {};
 
     // What a run needs, and the providers that can supply it. Each provider lists its fields as
