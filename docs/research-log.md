@@ -109,6 +109,25 @@ This run is what the overview page shows. It cost $5.89.
 | Nova Pro | 76% (134/177) | 112 | 23 | 20 | $0.010 | 10.2 s | 1.65 |
 | gpt-oss-120b | 72% (127/177) | 104 | 11 | 39 | $0.0049 | 10.3 s | 1.3 |
 
+#### Correct answers per field
+
+| Field | Opus 5.5 | Haiku 5.5 | DeepSeek V3.2 | Sonnet 5.5 | Nova Pro | gpt-oss-120b |
+|---|---|---|---|---|---|---|
+| PhD | 20/20 | 19/20 | 18/20 | 19/20 | 18/20 | 18/20 |
+| Bachelor's | 16/20 | 17/20 | 18/20 | 17/20 | 15/20 | 16/20 |
+| Alum status | 19/20 | 19/20 | 20/20 | 19/20 | 20/20 | 19/20 |
+| Email | 13/20 | 14/20 | 14/20 | 3/20 | 11/20 | 4/20 |
+| Rank | 19/20 | 18/20 | 11/20 | 19/20 | 8/20 | 11/20 |
+| Gender | 19/20 | 14/20 | 18/20 | 20/20 | 16/20 | 18/20 |
+| Department 1 | 18/20 | 17/20 | 16/20 | 17/20 | 16/20 | 15/20 |
+| Department 2 | 11/17 | 10/17 | 9/17 | 10/17 | 10/17 | 7/17 |
+| Profile link | 20/20 | 20/20 | 20/20 | 20/20 | 20/20 | 19/20 |
+
+- PhD, alum status and profile link are easy for every model. Email, rank and the second department separate them.
+- A missed email is almost always left blank. Addresses rarely appear in search results, and amherst.edu blocks the page downloads that would show them.
+- For rank, several models write "Professor" where the dataset expects "Full".
+- Only 17 of the 20 faculty have a second department.
+
 ### Audit: Davidson, Wake Forest, UNC Chapel Hill
 
 | Model | Cost / college | Time / college | Rounds | Pages | Data points (3 colleges) | QA flags | Unclear |
