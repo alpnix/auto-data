@@ -4,12 +4,20 @@
 
 Higher-education research runs on facts scattered across thousands of institutional websites: who teaches where and where they trained, what a college promises families about cost, whether it recruits first-generation or rural students, how its admissions pages talk about race. Collecting that by hand means weeks of clicking through faculty directories and admissions sites, copying quotes into spreadsheets, and checking each other's work.
 
-auto-data hands that work to LLM agents. You bring the list (colleges, faculty, programs) and the research question in plain English; the agents search the web, read the institutions' own pages, and return structured, source-linked data ready for analysis and human review. It was built for C2i, a higher-education research group at Davidson College, and its two shipped datasets come from C2i studies: faculty education and demographics, and an audit of selective-college access policies.
+auto-data hands that work to LLM agents, which we call *data agents*. You bring the list (colleges, faculty, programs) and the research question in plain English. The agents search the web, read the institutions' own pages, decide when they know enough, and return structured, source-linked data ready for analysis and human review. It was built for C2i, a higher-education research group at Davidson College, and its two shipped datasets come from C2i studies: faculty education and demographics, and an audit of selective-college access policies.
+
+The project is also a study of those agents: how accurate they are, what they cost, and which models are worth using. The [overview page](https://auto-data-c2i.vercel.app) presents the current results.
 
 | Agent | What it does | Entry point | Needs |
 |---|---|---|---|
 | **Research** (`agents/research/`) | Any CSV + plain-English instructions → generated config → web search → vector store → RAG extraction → scored output. Built around entities like faculty members, departments and institutions. | `python app.py` (web UI) | a search key + any LLM |
 | **College audit** (`agents/audit/`) | Codes a website audit of colleges against a codebook: one college per conversation, Claude browses the official admissions and financial-aid sites and fills a 36-column workbook row (racial language, targeted outreach, fly-in programs, affordability promises, no-loan and need-blind policies), with every quote checked against the pages it read | `python -m agents.audit` (CLI) | `ANTHROPIC_API_KEY` only |
+| **Model benchmark** (`agents/harness/`, `agents/bench/`) | Runs **both** jobs on one shared agent loop, so any model can be compared on the same tools and budget. Each round it searches, reads pages, gets every field with a confidence, and checks the answers. It repeats until every field is at least 0.8 confident or the budget runs out. The result is a leaderboard of accuracy, cost and effort per model. | `python -m agents.bench` (CLI) | a search key + the models to compare |
+
+**Latest results** (20 Amherst faculty, 177 scored fields per model, one run each):
+- Claude Opus 5.5 was the most accurate: 88% correct at $0.078 per person.
+- Claude Haiku 5.5 reached 84% at $0.0092 per person, about an eighth of the cost.
+- Full results are on the [overview page](https://auto-data-c2i.vercel.app). Every earlier run is logged in [`docs/research-log.md`](docs/research-log.md).
 
 **Try it online:** [auto-data-c2i.vercel.app](https://auto-data-c2i.vercel.app) is a hosted demo of the research agent. Bring your own keys (the *API keys* step on the Setup page: pick a language model provider and a web search provider, e.g. Anthropic plus Serper); they stay in your browser and are sent only with your own requests. The demo runs up to 3 entities per run, keeps documents in memory instead of the vector store, and returns results as a download. For everything else, run it yourself (below).
 
@@ -29,6 +37,14 @@ python -m agents.audit --limit 3          # pilot on the first 3 colleges; check
 python -m agents.audit                    # all colleges
 python -m agents.audit --resume results/audit/<run>   # continue / retry failures
 python -m agents.audit --ids C001,C014 --model claude-sonnet-5-5
+```
+
+**Model benchmark** (shared loop, both jobs)
+
+```bash
+python -m agents.bench --task research --models us.amazon.nova-pro-v1:0 --limit 1   # smoke test, about a cent
+python -m agents.bench --task both --workers 6 --publish    # default: 6 models, 20 faculty, colleges C001-C003
+python -m unittest tests.test_harness                       # offline tests (fake model, no network)
 ```
 
 **Research agent**
@@ -94,6 +110,12 @@ agents/
     config.py              load config/pipeline_config.py (or parse a submitted one as data) and read the entity schema
     evaluation.py          exact-match and token-F1 scoring against ground truth
     results.py             writes one results/research/<timestamp>/ folder per run
+  harness/                 shared data-agent loop used by the benchmark
+    task.py                Task / FieldSpec / Budget; research_task (any CSV) and audit_task (C2i workbook)
+    tools.py               Serper search + page fetcher, cached per run
+    loop.py                rounds: search, read, answer with confidence, check; stop rule and merge rule
+  bench/
+    __main__.py            python -m agents.bench: run models over the jobs, score, leaderboard, site snapshot
   audit/                   college website audit coder
     __main__.py            CLI: select colleges, run, resume, write outputs, cost estimate
     coder.py               one college = one Claude conversation with web_search + web_fetch
@@ -108,14 +130,70 @@ data/
   vectordb/                Milvus data (git-ignored), created on first start
   college_audit/           C2i codebook: instructions.md (system prompt) + workbook.xlsx (78 colleges, codebook, lists)
 
+tests/                     offline tests for the harness (python -m unittest tests.test_harness)
+docs/research-log.md       dated history of every run (the site shows only the latest)
+NOTES.md                   design decisions for the harness and benchmark, with reasons
 scripts/                   research-run utilities (view_sessions.py, compare_results.py), deploy_vercel.sh
 deploy/                    hosted demo: requirements-vercel.txt (slim deps) + vercel.json
-templates/                 research UI pages
+templates/                 overview (research notes) + research UI pages
 static/                    shared CSS + auto-data.js (API keys card, streamed runs, browser-side config)
-results/                   run outputs (git-ignored): research/<timestamp>/, audit/<timestamp>/
+  benchmark/latest.json    latest published benchmark, rendered by the overview page
+results/                   run outputs (git-ignored): research/, audit/, benchmark/<timestamp>/
 ```
 
 Each module's docstring lists its components and what they do.
+
+---
+
+## Model benchmark (shared agent loop)
+
+The research pipeline and the audit agent were built separately. The audit agent depends on Claude's own web tools, so neither could be used to compare models. `agents/harness/` runs both jobs on one loop instead, with code doing all the searching and page fetching so every model gets identical tools.
+
+**One round** (`agents/harness/loop.py`):
+1. Run the searches the model asked for. In round 1, use the job's starting searches (and, for the audit, the college's admissions URL).
+2. Open the requested pages plus the top results, keeping up to 20,000 characters each. Results are cached, so every model sees the same page.
+3. Send the model the fields, its best answers so far and this round's pages. It replies with JSON: `answers`, a `confidence` per field (0 to 1), and `next` searches and URLs.
+4. Merge: each field keeps its most confident value, and a "not found" never replaces a value found earlier.
+5. Stop when every required field is at least 0.8 confident (for the audit, every quote and URL must also check out against fetched pages), or when the budget runs out. A "not found" answer only counts from round 2 on.
+
+**Budgets** (per row, set in `agents/harness/task.py`):
+- **Research:** 3 rounds, 10 pages.
+- **Audit:** 5 rounds, 25 pages.
+- **Both:** a $0.50 cost cap. It is checked after each round, so the last round can go over it.
+
+**Jobs** are plain data (`Task` in `agents/harness/task.py`):
+- **`research_task`** reads entities and answer keys from a CSV whose headers match the config's field labels (default `data/faculty/faculty_dataset_100.csv`), or from `config/pipeline_config.py`.
+- **`audit_task`** reads the workbook, its drop-down lists and the codebook. It reuses `agents/audit/validate.py` for the format and evidence checks.
+
+**Scoring:**
+- **Research answers** are scored against the answer key with the same `Evaluator` as the web app: exact match, or a close match when token F1 is at least 0.5.
+- **The audit has no human answer key yet,** so it reports cost, time, rounds, pages, data points, format errors, QA flags and Unclear answers, without ranking the models.
+
+**Options** for `python -m agents.bench`:
+
+| Flag | Default | Meaning |
+|---|---|---|
+| `--task` | `both` | `research`, `audit` or `both` |
+| `--models` | 6 models (below) | comma-separated ids from `MODEL_CONFIGS` in `core/llm.py` |
+| `--limit` / `--csv` | `20` / faculty CSV | research rows to run, and where they and their answer keys come from (`--csv ''` uses the config) |
+| `--ids` | `C001,C002,C003` | audit colleges |
+| `--workers` | `1` | models run in parallel (rows stay sequential within a model) |
+| `--publish` | off | also write `static/benchmark/latest.json`, which the overview page renders |
+| `--update` | off | with `--publish`, replace only the rows for the models re-run here |
+
+The default models are Claude Opus 5.5, Sonnet 5.5 and Haiku 5.5 (Anthropic API), and Nova Pro, DeepSeek V3.2 and gpt-oss-120b (Bedrock). The full run costs about $6.
+
+**Output**, in `results/benchmark/<timestamp>/`:
+
+```
+runs/<task>/<model>/<row>.json   answers, confidence, sources, every round's raw reply, usage, cost; written as each row finishes
+summary.json, summary.csv        one row per (task, model)
+leaderboard.md                   the same, as tables
+```
+
+**Where things are recorded:**
+- `NOTES.md` explains the design decisions.
+- `docs/research-log.md` keeps the dated results of every run. The website shows only the latest one.
 
 ---
 
@@ -211,12 +289,15 @@ results/research/<timestamp>/
 | `us.amazon.nova-lite-v1:0` | Bedrock | AWS | **Research default.** Good cost/quality for extraction |
 | `us.amazon.nova-pro-v1:0` | Bedrock | AWS | Stronger Nova tier |
 | `us.anthropic.claude-haiku-4-5-20251001-v1:0` | Bedrock | AWS | Recommended for the Setup page (writes clean configs) |
-| `us.anthropic.claude-sonnet-4-5-20250929-v1:0` | Bedrock | AWS | Highest quality, highest cost |
-| `deepseek.v3.2`, `us.meta.llama3-3-70b-instruct-v1:0` | Bedrock | AWS | Open-weight alternatives |
+| `us.anthropic.claude-sonnet-4-5-20250929-v1:0` | Bedrock | AWS | Marked *Legacy* by Bedrock: may refuse calls if unused for 30 days |
+| `deepseek.v3.2` | Bedrock | AWS | Open-weight; 81% in the benchmark at $0.013 per person |
+| `openai.gpt-oss-120b-1:0`, `openai.gpt-oss-20b-1:0` | Bedrock | AWS | OpenAI open-weight. 20b often stops after reasoning with no answer |
+| `google.gemma-3-27b-it` | Bedrock | AWS | Google open-weight (Gemini itself is not on Bedrock) |
+| `us.meta.llama3-3-70b-instruct-v1:0` | Bedrock | AWS | Marked *Legacy* by Bedrock: may refuse calls |
 | `deepseek-chat` | DeepSeek | `DEEPSEEK_API_KEY` | Direct API |
 | `gpt-4o-mini`, `gpt-5-nano` | OpenAI | `OPENAI_API_KEY` | Direct API |
 
-The audit agent calls the Anthropic SDK directly (it needs server-side tools); the research agent goes through `core/llm.py`. Add a model by appending to `MODEL_CONFIGS`.
+The audit agent calls the Anthropic SDK directly (it needs server-side tools); the research agent and the benchmark go through `core/llm.py`. Add a model by appending to `MODEL_CONFIGS`, with a `price` (USD per 1M input and output tokens) so costs and the benchmark's cost cap work. Prices for the Bedrock open-weight models come from the AWS Price List API. OpenAI's GPT-5.x and GPT-6.x models are listed on Bedrock but need account access before they answer.
 
 ---
 
@@ -230,6 +311,9 @@ The audit agent calls the Anthropic SDK directly (it needs server-side tools); t
 | Milvus errors after changing schema | Stop the app and delete `data/vectordb/` (or drop `research_data` in Attu) |
 | `milvus-lite server exited` on start | See `data/vectordb-server.log`; another process may hold `data/vectordb/LOCK` or port 19530 |
 | No search results | Check `SERPER_API_KEY`, or set the Google CSE pair |
+| Bedrock `ResourceNotFoundException: ... marked by provider as Legacy` | The model is being retired; pick an active one (Llama 3.3 70B and Bedrock Claude Sonnet 4.5 hit this) |
+| Benchmark: many `fetch failed ... 403/405` | The site blocks automated page downloads (amherst.edu does); the agent falls back on search snippets |
+| Benchmark: a model scores near zero with blank answers | Look at `raw_reply` in its `runs/.../<row>.json`; some models (gpt-oss-20b) end with reasoning only |
 | Scores not shown on the dashboard | Entity's primary value must be a key in `GROUND_TRUTH` |
 | Audit: `AuthenticationError` | `ANTHROPIC_API_KEY` missing or still the placeholder in `.env` |
 | Audit: many `[QA] … not found verbatim` | Pages may be PDFs or render text differently; review those rows, or try a stronger `--model` |
