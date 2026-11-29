@@ -8,11 +8,17 @@ __pycache__/
 venv/
 
 # Run artifacts (collected data and local vector store)
-research_results/
+results/
 *.db
+data/vectordb/
+data/vectordb-server.log
 
 # Editors / OS
 .vscode/
 .idea/
 .DS_Store
 .gstack/
+*.swp
+
+# Vercel project link (scripts/deploy_vercel.sh)
+.vercel/

@@ -1,0 +1,529 @@
+{
+  "meta": {
+    "started": "2026-11-28 19:16",
+    "models": [
+      "us.amazon.nova-pro-v1:0",
+      "deepseek.v3.2",
+      "openai.gpt-oss-120b-1:0",
+      "claude-haiku-5-5",
+      "claude-sonnet-5-5",
+      "claude-opus-5-5"
+    ],
+    "sample": "research: 20 faculty; audit: 3 college(s)"
+  },
+  "summaries": [
+    {
+      "task": "research",
+      "model": "us.amazon.nova-pro-v1:0",
+      "label": "Bedrock \u00b7 Nova Pro",
+      "entities": 20,
+      "errors": 0,
+      "cost_usd": 0.2069,
+      "cost_per_entity_usd": 0.0103,
+      "avg_rounds": 1.65,
+      "avg_pages": 3.5,
+      "avg_seconds": 10.2,
+      "stop_reasons": {
+        "nothing_left": 20
+      },
+      "fields_scored": 177,
+      "exact": 112,
+      "close": 22,
+      "wrong": 23,
+      "blank": 20,
+      "accuracy": 0.757,
+      "exact_accuracy": 0.633,
+      "cost_per_correct_usd": 0.00154
+    },
+    {
+      "task": "research",
+      "model": "deepseek.v3.2",
+      "label": "Bedrock \u00b7 DeepSeek V3.2",
+      "entities": 20,
+      "errors": 0,
+      "cost_usd": 0.2534,
+      "cost_per_entity_usd": 0.0127,
+      "avg_rounds": 2.25,
+      "avg_pages": 4.6,
+      "avg_seconds": 16.1,
+      "stop_reasons": {
+        "nothing_left": 16,
+        "budget_rounds": 2,
+        "confident": 2
+      },
+      "fields_scored": 177,
+      "exact": 126,
+      "close": 18,
+      "wrong": 19,
+      "blank": 14,
+      "accuracy": 0.814,
+      "exact_accuracy": 0.712,
+      "cost_per_correct_usd": 0.00176
+    },
+    {
+      "task": "research",
+      "model": "openai.gpt-oss-120b-1:0",
+      "label": "Bedrock \u00b7 OpenAI gpt-oss-120b",
+      "entities": 20,
+      "errors": 0,
+      "cost_usd": 0.0983,
+      "cost_per_entity_usd": 0.0049,
+      "avg_rounds": 1.3,
+      "avg_pages": 3.2,
+      "avg_seconds": 10.3,
+      "stop_reasons": {
+        "nothing_left": 18,
+        "confident": 2
+      },
+      "fields_scored": 177,
+      "exact": 104,
+      "close": 23,
+      "wrong": 11,
+      "blank": 39,
+      "accuracy": 0.718,
+      "exact_accuracy": 0.588,
+      "cost_per_correct_usd": 0.00077
+    },
+    {
+      "task": "research",
+      "model": "claude-haiku-5-5",
+      "label": "Claude Haiku 5.5 (direct)",
+      "entities": 20,
+      "errors": 0,
+      "cost_usd": 0.1845,
+      "cost_per_entity_usd": 0.0092,
+      "avg_rounds": 2.8,
+      "avg_pages": 5.2,
+      "avg_seconds": 15.9,
+      "stop_reasons": {
+        "nothing_left": 18,
+        "confident": 1,
+        "budget_pages": 1
+      },
+      "fields_scored": 177,
+      "exact": 128,
+      "close": 20,
+      "wrong": 11,
+      "blank": 18,
+      "accuracy": 0.836,
+      "exact_accuracy": 0.723,
+      "cost_per_correct_usd": 0.00125
+    },
+    {
+      "task": "research",
+      "model": "claude-sonnet-5-5",
+      "label": "Claude Sonnet 5.5 (direct)",
+      "entities": 20,
+      "errors": 0,
+      "cost_usd": 0.5202,
+      "cost_per_entity_usd": 0.026,
+      "avg_rounds": 1.35,
+      "avg_pages": 3.3,
+      "avg_seconds": 10.2,
+      "stop_reasons": {
+        "nothing_left": 20
+      },
+      "fields_scored": 177,
+      "exact": 124,
+      "close": 20,
+      "wrong": 9,
+      "blank": 24,
+      "accuracy": 0.814,
+      "exact_accuracy": 0.701,
+      "cost_per_correct_usd": 0.00361
+    },
+    {
+      "task": "research",
+      "model": "claude-opus-5-5",
+      "label": "Claude Opus 5.5 (direct)",
+      "entities": 20,
+      "errors": 0,
+      "cost_usd": 1.5614,
+      "cost_per_entity_usd": 0.0781,
+      "avg_rounds": 2.5,
+      "avg_pages": 4.8,
+      "avg_seconds": 13.7,
+      "stop_reasons": {
+        "confident": 4,
+        "nothing_left": 16
+      },
+      "fields_scored": 177,
+      "exact": 132,
+      "close": 23,
+      "wrong": 7,
+      "blank": 15,
+      "accuracy": 0.876,
+      "exact_accuracy": 0.746,
+      "cost_per_correct_usd": 0.01007
+    },
+    {
+      "task": "audit",
+      "model": "us.amazon.nova-pro-v1:0",
+      "label": "Bedrock \u00b7 Nova Pro",
+      "entities": 3,
+      "errors": 0,
+      "cost_usd": 0.1219,
+      "cost_per_entity_usd": 0.0406,
+      "avg_rounds": 2.0,
+      "avg_pages": 9.3,
+      "avg_seconds": 32.7,
+      "stop_reasons": {
+        "nothing_left": 3
+      },
+      "data_points": 71,
+      "findings": 30,
+      "format_errors": 1,
+      "qa_flags": 6,
+      "unclear": 1,
+      "statuses": {
+        "Needs review": 3
+      }
+    },
+    {
+      "task": "audit",
+      "model": "deepseek.v3.2",
+      "label": "Bedrock \u00b7 DeepSeek V3.2",
+      "entities": 3,
+      "errors": 0,
+      "cost_usd": 0.1787,
+      "cost_per_entity_usd": 0.0596,
+      "avg_rounds": 4.0,
+      "avg_pages": 16.0,
+      "avg_seconds": 129.6,
+      "stop_reasons": {
+        "nothing_left": 3
+      },
+      "data_points": 72,
+      "findings": 24,
+      "format_errors": 0,
+      "qa_flags": 13,
+      "unclear": 5,
+      "statuses": {
+        "Needs review": 3
+      }
+    },
+    {
+      "task": "audit",
+      "model": "openai.gpt-oss-120b-1:0",
+      "label": "Bedrock \u00b7 OpenAI gpt-oss-120b",
+      "entities": 3,
+      "errors": 0,
+      "cost_usd": 0.0898,
+      "cost_per_entity_usd": 0.0299,
+      "avg_rounds": 5.0,
+      "avg_pages": 14.7,
+      "avg_seconds": 50.0,
+      "stop_reasons": {
+        "budget_rounds": 3
+      },
+      "data_points": 74,
+      "findings": 27,
+      "format_errors": 0,
+      "qa_flags": 17,
+      "unclear": 1,
+      "statuses": {
+        "Needs review": 3
+      }
+    },
+    {
+      "task": "audit",
+      "model": "claude-haiku-5-5",
+      "label": "Claude Haiku 5.5 (direct)",
+      "entities": 3,
+      "errors": 0,
+      "cost_usd": 0.1219,
+      "cost_per_entity_usd": 0.0406,
+      "avg_rounds": 5.0,
+      "avg_pages": 20.3,
+      "avg_seconds": 94.1,
+      "stop_reasons": {
+        "budget_pages": 2,
+        "nothing_left": 1
+      },
+      "data_points": 81,
+      "findings": 23,
+      "format_errors": 0,
+      "qa_flags": 8,
+      "unclear": 5,
+      "statuses": {
+        "Needs review": 3
+      }
+    },
+    {
+      "task": "audit",
+      "model": "claude-sonnet-5-5",
+      "label": "Claude Sonnet 5.5 (direct)",
+      "entities": 3,
+      "errors": 0,
+      "cost_usd": 0.7108,
+      "cost_per_entity_usd": 0.2369,
+      "avg_rounds": 3.33,
+      "avg_pages": 16.0,
+      "avg_seconds": 31.3,
+      "stop_reasons": {
+        "nothing_left": 3
+      },
+      "data_points": 63,
+      "findings": 18,
+      "format_errors": 0,
+      "qa_flags": 1,
+      "unclear": 2,
+      "statuses": {
+        "Needs review": 3
+      }
+    },
+    {
+      "task": "audit",
+      "model": "claude-opus-5-5",
+      "label": "Claude Opus 5.5 (direct)",
+      "entities": 3,
+      "errors": 0,
+      "cost_usd": 1.8454,
+      "cost_per_entity_usd": 0.6151,
+      "avg_rounds": 4.33,
+      "avg_pages": 19.7,
+      "avg_seconds": 69.0,
+      "stop_reasons": {
+        "cost_cap": 3
+      },
+      "data_points": 64,
+      "findings": 16,
+      "format_errors": 0,
+      "qa_flags": 6,
+      "unclear": 11,
+      "statuses": {
+        "Needs review": 3
+      }
+    }
+  ],
+  "research_per_field": {
+    "us.amazon.nova-pro-v1:0": {
+      "phd": [
+        18,
+        20
+      ],
+      "bachelors": [
+        15,
+        20
+      ],
+      "alum_status": [
+        20,
+        20
+      ],
+      "email": [
+        11,
+        20
+      ],
+      "rank": [
+        8,
+        20
+      ],
+      "gender": [
+        16,
+        20
+      ],
+      "department_1": [
+        16,
+        20
+      ],
+      "department_2": [
+        10,
+        17
+      ],
+      "profile_link": [
+        20,
+        20
+      ]
+    },
+    "deepseek.v3.2": {
+      "phd": [
+        18,
+        20
+      ],
+      "bachelors": [
+        18,
+        20
+      ],
+      "alum_status": [
+        20,
+        20
+      ],
+      "email": [
+        14,
+        20
+      ],
+      "rank": [
+        11,
+        20
+      ],
+      "gender": [
+        18,
+        20
+      ],
+      "department_1": [
+        16,
+        20
+      ],
+      "department_2": [
+        9,
+        17
+      ],
+      "profile_link": [
+        20,
+        20
+      ]
+    },
+    "openai.gpt-oss-120b-1:0": {
+      "phd": [
+        18,
+        20
+      ],
+      "bachelors": [
+        16,
+        20
+      ],
+      "alum_status": [
+        19,
+        20
+      ],
+      "email": [
+        4,
+        20
+      ],
+      "rank": [
+        11,
+        20
+      ],
+      "gender": [
+        18,
+        20
+      ],
+      "department_1": [
+        15,
+        20
+      ],
+      "department_2": [
+        7,
+        17
+      ],
+      "profile_link": [
+        19,
+        20
+      ]
+    },
+    "claude-haiku-5-5": {
+      "phd": [
+        19,
+        20
+      ],
+      "bachelors": [
+        17,
+        20
+      ],
+      "alum_status": [
+        19,
+        20
+      ],
+      "email": [
+        14,
+        20
+      ],
+      "rank": [
+        18,
+        20
+      ],
+      "gender": [
+        14,
+        20
+      ],
+      "department_1": [
+        17,
+        20
+      ],
+      "department_2": [
+        10,
+        17
+      ],
+      "profile_link": [
+        20,
+        20
+      ]
+    },
+    "claude-sonnet-5-5": {
+      "phd": [
+        19,
+        20
+      ],
+      "bachelors": [
+        17,
+        20
+      ],
+      "alum_status": [
+        19,
+        20
+      ],
+      "email": [
+        3,
+        20
+      ],
+      "rank": [
+        19,
+        20
+      ],
+      "gender": [
+        20,
+        20
+      ],
+      "department_1": [
+        17,
+        20
+      ],
+      "department_2": [
+        10,
+        17
+      ],
+      "profile_link": [
+        20,
+        20
+      ]
+    },
+    "claude-opus-5-5": {
+      "phd": [
+        20,
+        20
+      ],
+      "bachelors": [
+        16,
+        20
+      ],
+      "alum_status": [
+        19,
+        20
+      ],
+      "email": [
+        13,
+        20
+      ],
+      "rank": [
+        19,
+        20
+      ],
+      "gender": [
+        19,
+        20
+      ],
+      "department_1": [
+        18,
+        20
+      ],
+      "department_2": [
+        11,
+        17
+      ],
+      "profile_link": [
+        20,
+        20
+      ]
+    }
+  }
+}

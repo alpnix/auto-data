@@ -1,7 +1,7 @@
 """
-Score a saved run against the GROUND_TRUTH in pipeline_config.py.
+Score a saved research run against the GROUND_TRUTH in config/pipeline_config.py.
 
-  python scripts/compare_results.py research_results/<session>/full_results.json
+  python scripts/compare_results.py results/research/<session>/full_results.json
 """
 
 import json
@@ -9,8 +9,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from core.config_helpers import load_config  # noqa: E402
-from core.evaluation import Evaluator  # noqa: E402
+from agents.research.config import load_config  # noqa: E402
+from agents.research.evaluation import Evaluator  # noqa: E402
 
 
 def main(path: str):

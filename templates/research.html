@@ -3,454 +3,205 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Research Dashboard</title>
+    <title>Research Dashboard · auto-data</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&family=Source+Sans+3:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/auto-data.css') }}">
+    <script>window.AUTO_DATA = {{ {"hosted": hosted, "maxEntities": hosted_max_entities} | tojson }};</script>
+    <script src="{{ url_for('static', filename='js/auto-data.js') }}"></script>
     <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
-
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
-            background: #0a0a0a;
-            color: #e0e0e0;
-            padding: 20px;
-            line-height: 1.6;
-        }
-
-        .container {
-            max-width: 1400px;
-            margin: 0 auto;
-        }
-
-        header {
-            margin-bottom: 30px;
-            display: flex;
-            justify-content: space-between;
-            align-items: flex-start;
-        }
-
-        h1 {
-            font-size: 24px;
-            font-weight: 500;
-            color: #fff;
-            letter-spacing: -0.5px;
-            margin-bottom: 8px;
-        }
-
-        .subtitle {
-            font-size: 13px;
-            color: #666;
-        }
-
-        .header-actions a {
-            color: #00ff88;
-            text-decoration: none;
-            font-size: 13px;
-        }
-
-        .header-actions a:hover {
-            text-decoration: underline;
-        }
-
         .controls {
-            background: #1a1a1a;
-            border: 1px solid #2a2a2a;
-            border-radius: 8px;
-            padding: 20px;
-            margin-bottom: 20px;
             display: flex;
-            gap: 15px;
+            gap: 14px;
             align-items: center;
             flex-wrap: wrap;
+            margin-bottom: 24px;
         }
-
-        .model-selector {
-            display: flex;
+        .status-badge {
+            display: inline-flex;
             align-items: center;
             gap: 8px;
-            margin-left: auto;
-        }
-
-        .model-selector label {
+            font-family: var(--mono);
             font-size: 12px;
-            color: #666;
-            white-space: nowrap;
+            color: var(--text-2);
+            background: #fff;
+            border: 1px solid var(--figure-border);
+            border-radius: 999px;
+            padding: 6px 12px;
         }
-
-        .model-selector select {
-            background: #111;
-            color: #e0e0e0;
-            border: 1px solid #333;
-            border-radius: 6px;
-            padding: 8px 12px;
-            font-size: 12px;
-            cursor: pointer;
-            outline: none;
-            min-width: 160px;
-        }
-
-        .model-selector select:focus {
-            border-color: #00ff88;
-        }
-
-        .model-selector select:disabled {
-            opacity: 0.4;
-            cursor: not-allowed;
-        }
-
+        .config-info { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+        .model-selector { display: flex; align-items: center; gap: 8px; margin-left: auto; flex-wrap: wrap; }
+        .model-selector label { font-family: var(--mono); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+        .model-selector select { min-width: 190px; }
+        .limit-input { width: 72px; }
         .model-badge {
+            font-family: var(--mono);
             font-size: 11px;
-            color: #00ff88;
-            background: #0a1f14;
-            border: 1px solid #00ff8833;
+            color: var(--accent-ink);
+            background: var(--accent-tint);
+            border: 1px solid rgba(15, 118, 110, 0.3);
             border-radius: 4px;
             padding: 3px 8px;
             white-space: nowrap;
         }
 
-        button {
-            background: #00ff88;
-            color: #000;
-            border: none;
-            border-radius: 6px;
-            padding: 12px 24px;
-            font-size: 14px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: all 0.2s;
-        }
-
-        button:hover {
-            background: #00dd77;
-        }
-
-        button:disabled {
-            background: #333;
-            color: #666;
-            cursor: not-allowed;
-        }
-
-        .status-badge {
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-            padding: 8px 16px;
-            background: #111;
-            border-radius: 6px;
-            font-size: 12px;
-        }
-
-        .status-dot {
-            width: 8px;
-            height: 8px;
-            border-radius: 50%;
-            background: #666;
-        }
-
-        .status-dot.running {
-            background: #00ff88;
-            box-shadow: 0 0 8px #00ff88;
-            animation: pulse 2s ease-in-out infinite;
-        }
-
-        .status-dot.complete {
-            background: #4488ff;
-        }
-
-        @keyframes pulse {
-            0%, 100% { opacity: 1; }
-            50% { opacity: 0.5; }
-        }
-
         .entity-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
-            gap: 20px;
-            margin-bottom: 20px;
+            grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+            gap: 16px;
+            margin-bottom: 24px;
         }
-
-        .entity-card {
-            background: #1a1a1a;
-            border: 1px solid #2a2a2a;
-            border-radius: 8px;
-            padding: 20px;
-        }
-
+        .entity-card { background: #fff; border: 1px solid var(--figure-border); border-radius: 12px; overflow: hidden; }
         .entity-header {
             display: flex;
             justify-content: space-between;
             align-items: flex-start;
-            margin-bottom: 20px;
-            padding-bottom: 15px;
-            border-bottom: 1px solid #2a2a2a;
+            gap: 12px;
+            padding: 14px 16px 12px;
+            background: var(--figure-bg);
+            border-bottom: 1px solid var(--figure-border);
         }
-
-        .entity-name {
-            font-size: 16px;
-            font-weight: 600;
-            color: #fff;
-            margin-bottom: 4px;
-        }
-
-        .entity-meta {
-            font-size: 12px;
-            color: #888;
-        }
-
+        .entity-name { font-family: var(--serif); font-size: 18px; font-weight: 500; line-height: 1.3; }
+        .entity-meta { font-size: 13px; color: var(--muted); }
         .process-badge {
-            background: #111;
-            padding: 6px 12px;
+            font-family: var(--mono);
+            font-size: 10.5px;
+            font-weight: 500;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            color: var(--muted);
+            border: 1px solid var(--figure-border);
+            background: #fff;
             border-radius: 4px;
-            font-size: 11px;
-            color: #00ff88;
+            padding: 3px 8px;
             white-space: nowrap;
         }
-
-        .progress-section {
-            margin-bottom: 20px;
-        }
-
-        .progress-label {
-            font-size: 11px;
-            text-transform: uppercase;
-            letter-spacing: 1px;
-            color: #666;
-            margin-bottom: 8px;
-        }
-
-        .progress-bar-container {
-            background: #111;
-            border-radius: 4px;
-            height: 6px;
-            overflow: hidden;
-        }
-
-        .progress-bar {
-            background: linear-gradient(90deg, #00ff88, #00dd77);
-            height: 100%;
-            width: 0%;
-            transition: width 0.3s ease;
-        }
+        .progress-section { padding: 12px 16px 0; }
+        .progress-label { font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+        .progress-bar-container { background: #eef0f3; border-radius: 2px; height: 4px; overflow: hidden; }
+        .progress-bar { background: var(--accent); height: 100%; width: 0%; transition: width 0.3s ease; }
 
         .search-log {
-            background: #111;
-            border-radius: 6px;
-            padding: 12px;
+            margin: 12px 16px 16px;
+            border: 1px solid var(--figure-border);
+            border-radius: 8px;
+            padding: 8px 10px;
             max-height: 150px;
+            font-family: var(--mono);
+            font-size: 11.5px;
+            line-height: 1.65;
             overflow-y: auto;
-            font-family: 'Courier New', monospace;
-            font-size: 11px;
-            margin-bottom: 15px;
+            background: #fff;
         }
+        .search-log::-webkit-scrollbar { width: 8px; }
+        .search-log::-webkit-scrollbar-thumb { background: #d9dce0; border-radius: 4px; }
+        .log-entry { color: var(--text-2); word-break: break-word; }
+        .log-entry.muted { color: var(--faint); }
+        .log-entry.success { color: var(--ok); }
+        .log-entry.info { color: var(--text-2); }
+        .log-entry.warning { color: var(--warn); }
+        .log-time { color: var(--faint); margin-right: 8px; }
 
-        .search-log::-webkit-scrollbar {
-            width: 6px;
-        }
-
-        .search-log::-webkit-scrollbar-track {
-            background: #0a0a0a;
-        }
-
-        .search-log::-webkit-scrollbar-thumb {
-            background: #333;
-            border-radius: 3px;
-        }
-
-        .log-entry {
-            padding: 3px 0;
-            color: #aaa;
-        }
-
-        .log-entry.success { color: #00ff88; }
-        .log-entry.info { color: #4488ff; }
-        .log-entry.warning { color: #ffaa44; }
-
-        .log-time {
-            color: #555;
-            margin-right: 8px;
-        }
-
-        .results-section {
-            background: #111;
-            border-radius: 6px;
-            padding: 15px;
-            display: none;
-        }
-
-        .results-section.show {
-            display: block;
-        }
-
+        .results-section { display: none; border-top: 1px solid var(--figure-border); padding: 4px 16px 14px; }
+        .results-section.show { display: block; }
         .accuracy-bar {
-            background: #0a0a0a;
-            padding: 10px;
-            border-radius: 4px;
-            margin-bottom: 15px;
-            font-size: 11px;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            flex-wrap: wrap;
+            font-family: var(--mono);
+            font-size: 12px;
+            color: var(--text-2);
+            padding: 10px 0 8px;
+            border-bottom: 1px solid var(--rule);
         }
-
-        .result-field {
-            margin-bottom: 12px;
-            padding-bottom: 12px;
-            border-bottom: 1px solid #2a2a2a;
-        }
-
-        .result-field:last-child {
-            border-bottom: none;
-            margin-bottom: 0;
-            padding-bottom: 0;
-        }
-
-        .result-label {
-            font-size: 10px;
-            text-transform: uppercase;
-            letter-spacing: 1px;
-            color: #666;
-            margin-bottom: 4px;
-        }
-
-        .result-value {
-            font-size: 13px;
-            color: #fff;
-        }
-
-        .result-value.unknown {
-            color: #666;
-            font-style: italic;
-        }
-
-        .expected-value {
-            font-size: 10px;
-            color: #555;
-            margin-top: 4px;
-        }
-
-        .f1-score {
-            color: #666;
-            font-size: 9px;
-            margin-left: 8px;
-        }
+        .accuracy-bar .acc { color: var(--accent-ink); font-weight: 600; margin-right: 8px; }
+        .result-field { padding: 9px 0; border-bottom: 1px solid var(--rule); }
+        .result-field:last-child { border-bottom: none; padding-bottom: 0; }
+        .result-label { font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin-bottom: 2px; }
+        .result-label .mark { margin-left: 4px; }
+        .result-value { font-size: 14.5px; font-weight: 400; word-break: break-word; }
+        .result-value a { color: var(--accent); }
+        .result-value.unknown { color: var(--faint); font-style: italic; font-weight: 300; }
+        .expected-value { font-size: 12px; color: var(--muted); margin-top: 2px; }
+        .f1-score { font-family: var(--mono); color: var(--faint); font-size: 10px; margin-left: 6px; text-transform: none; letter-spacing: 0; }
 
         .stats-bar {
-            background: #1a1a1a;
-            border: 1px solid #2a2a2a;
-            border-radius: 8px;
-            padding: 15px 20px;
             display: none;
-            justify-content: space-around;
-            text-align: center;
+            grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+            gap: 0;
+            border-top: 2px solid var(--text);
+            border-bottom: 1px solid var(--text);
+            margin-bottom: 8px;
         }
+        .stats-bar.show { display: grid; }
+        .stat { padding: 14px 14px 12px; border-right: 1px solid var(--rule); }
+        .stat:last-child { border-right: none; }
+        .stat-value { display: block; font-size: 26px; font-weight: 400; line-height: 1.2; font-variant-numeric: tabular-nums; }
+        .stat-label { display: block; font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin-top: 2px; }
+        .stat-sub { display: block; font-size: 11.5px; color: var(--muted); margin-top: 2px; }
 
-        .stats-bar.show {
-            display: flex;
+        .metrics-panel { display: none; margin-top: 28px; }
+        .metrics-panel.show { display: block; }
+        .metrics-table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+        .metrics-table th {
+            text-align: left;
+            font-weight: 500;
+            padding: 8px 10px;
+            border-top: 2px solid var(--text);
+            border-bottom: 1px solid var(--text);
+            white-space: nowrap;
         }
+        .metrics-table td { padding: 7px 10px; border-bottom: 1px solid var(--rule); }
+        .metrics-table tr:last-child td { border-bottom: 2px solid var(--text); }
+        .acc-bar { display: inline-block; height: 8px; border-radius: 1px; background: var(--series-a); vertical-align: middle; margin-right: 8px; }
+        .metrics-note { font-size: 13.5px; color: var(--text-2); margin-top: 12px; line-height: 1.6; }
 
-        .stat {
-            flex: 1;
-        }
+        .saved-info { display: none; margin-top: 24px; }
+        .saved-info.show { display: block; }
+        .saved-path { font-family: var(--mono); font-size: 12.5px; color: var(--text); padding: 12px 14px; word-break: break-all; }
+        .saved-path:empty { display: none; }
+        .saved-actions { display: flex; gap: 10px; flex-wrap: wrap; padding: 12px 14px; }
+        .saved-actions:empty { display: none; }
 
-        .stat-value {
-            font-size: 24px;
-            font-weight: 600;
-            color: #00ff88;
-            display: block;
-            margin-bottom: 4px;
-        }
+        .notices { display: flex; flex-direction: column; gap: 6px; margin-bottom: 18px; }
+        .notices:empty { display: none; }
+        .notice { font-size: 14px; color: var(--text-2); background: var(--accent-tint); border-left: 3px solid var(--accent); border-radius: 0 6px 6px 0; padding: 8px 12px; }
+        .notice.error { background: rgba(184, 50, 42, 0.07); border-left-color: var(--bad); }
+        .notice a { color: var(--accent-ink); border-bottom: 1px solid rgba(15, 118, 110, 0.35); white-space: nowrap; }
+        .config-info a { color: var(--accent-ink); border-bottom: 1px solid rgba(15, 118, 110, 0.35); }
 
-        .stat-label {
-            font-size: 11px;
-            color: #666;
-            text-transform: uppercase;
-            letter-spacing: 1px;
-        }
+        .empty-state, .loading { grid-column: 1 / -1; text-align: center; color: var(--muted); padding: 48px 20px; font-size: 15px; }
 
-        .saved-info {
-            background: #1a1a1a;
-            border: 1px solid #2a2a2a;
-            border-radius: 8px;
-            padding: 20px;
-            margin-top: 20px;
-            display: none;
-        }
-
-        .saved-info.show {
-            display: block;
-        }
-
-        .saved-title {
-            font-size: 14px;
-            font-weight: 600;
-            color: #00ff88;
-            margin-bottom: 12px;
-        }
-
-        .saved-path {
-            font-family: 'Courier New', monospace;
-            font-size: 12px;
-            color: #aaa;
-            background: #111;
-            padding: 10px;
-            border-radius: 4px;
-        }
-
-        .empty-state {
-            text-align: center;
-            color: #555;
-            padding: 40px 20px;
-            font-size: 13px;
-        }
-
-        .loading {
-            text-align: center;
-            padding: 20px;
-        }
-
-        .spinner {
-            border: 2px solid #2a2a2a;
-            border-top: 2px solid #00ff88;
-            border-radius: 50%;
-            width: 24px;
-            height: 24px;
-            animation: spin 1s linear infinite;
-            margin: 0 auto 10px;
-        }
-
-        @keyframes spin {
-            0% { transform: rotate(0deg); }
-            100% { transform: rotate(360deg); }
-        }
-
-        .config-info {
-            font-size: 12px;
-            color: #666;
-            margin-left: auto;
-        }
-
-        a {
-            color: #00ff88;
-            text-decoration: none;
-        }
-
-        a:hover {
-            text-decoration: underline;
+        @media (max-width: 720px) {
+            .entity-grid { grid-template-columns: 1fr; }
+            .model-selector { margin-left: 0; }
+            .stat { border-right: none; border-bottom: 1px solid var(--rule); }
         }
     </style>
 </head>
 <body>
-    <div class="container">
-        <header>
-            <div>
-                <h1 id="page-title">Research Dashboard</h1>
-                <p class="subtitle" id="page-subtitle">Loading configuration...</p>
-            </div>
-            <div class="header-actions">
-                <a href="/setup">← Back to Setup</a>
-            </div>
+    <nav class="site-nav">
+        <div class="inner">
+            <a class="brand" href="/"><b>auto</b>-data<span class="sep">/</span><span class="org">C2i, Davidson</span></a>
+            <ul class="nav-links">
+                <li><a href="/">overview</a></li>
+                <li><a href="/setup">setup</a></li>
+                <li><a href="/research" class="active">research</a></li>
+                <li><a href="/vectordb">vector<span class="hide-sm"> store</span></a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <div class="page">
+        <header class="page-head">
+            <div class="kicker">Research agent · step 2 of 3</div>
+            <h1 id="page-title">Research Dashboard</h1>
+            <p class="subtitle" id="page-subtitle">Loading configuration...</p>
         </header>
 
-        <div class="controls">
+        <div class="controls panel">
             <button id="start-btn" onclick="startProcess()" disabled>Start Research</button>
             <div class="status-badge">
                 <div class="status-dot" id="status-indicator"></div>
@@ -458,6 +209,8 @@
             </div>
             <div class="config-info" id="config-info"></div>
             <div class="model-selector">
+                <label for="limit-input">Entities</label>
+                <input type="number" id="limit-input" class="limit-input" min="1" value="3" title="Run only the first N entities">
                 <label for="model-select">Model</label>
                 <select id="model-select" disabled>
                     <option value="">Loading...</option>
@@ -465,6 +218,8 @@
                 <span class="model-badge" id="model-badge" style="display:none"></span>
             </div>
         </div>
+
+        <div class="notices" id="notices"></div>
 
         <div class="entity-grid" id="entity-grid">
             <div class="loading">
@@ -486,30 +241,74 @@
                 <span class="stat-value" id="completion-pct">0%</span>
                 <span class="stat-label">Completion</span>
             </div>
+            <div class="stat">
+                <span class="stat-value" id="accuracy-pct">–</span>
+                <span class="stat-label">Accuracy</span>
+                <span class="stat-sub" id="accuracy-sub">vs ground truth</span>
+            </div>
+            <div class="stat">
+                <span class="stat-value" id="cost-usd">$0</span>
+                <span class="stat-label">Cost (est.)</span>
+                <span class="stat-sub" id="cost-sub"></span>
+            </div>
+            <div class="stat">
+                <span class="stat-value" id="token-count">0</span>
+                <span class="stat-label">LLM tokens</span>
+                <span class="stat-sub" id="token-sub"></span>
+            </div>
+            <div class="stat">
+                <span class="stat-value" id="elapsed">0s</span>
+                <span class="stat-label">Elapsed</span>
+                <span class="stat-sub" id="elapsed-sub"></span>
+            </div>
+        </div>
+
+        <div class="metrics-panel" id="metrics-panel">
+            <div class="section-title">Accuracy by field</div>
+            <div style="overflow-x:auto"><table class="metrics-table" id="field-table"></table></div>
+            <p class="metrics-note" id="metrics-note"></p>
         </div>
 
         <div class="saved-info" id="saved-info">
-            <div class="saved-title">Results Saved</div>
-            <div class="saved-path" id="saved-path"></div>
+            <div class="pane">
+                <div class="pane-head"><span class="dot" style="background:var(--ok)"></span>results</div>
+                <div class="saved-path" id="saved-path"></div>
+                <div class="saved-actions" id="saved-actions"></div>
+            </div>
         </div>
     </div>
 
     <script>
-        let config = null;
-        let eventSource = null;
+        let config = null;       // dashboard view of the config (from /api/config)
+        let configText = null;   // hosted: the config generated on /setup, kept in this browser
         let isRunning = false;
+
+        const esc = AutoData.esc;
+        const fmtUsd = (v) => v == null ? 'n/a' : (v < 0.01 ? '$' + v.toFixed(4) : '$' + v.toFixed(3));
+        const fmtPct = (v) => v == null ? '–' : Math.round(v * 100) + '%';
+        const fmtNum = (v) => (v || 0).toLocaleString();
+        function runEntities() {
+            let n = parseInt(document.getElementById('limit-input').value, 10);
+            if (AutoData.hosted) n = Math.min(n > 0 ? n : Infinity, AutoData.maxEntities);
+            return n > 0 && n !== Infinity ? config.entities.slice(0, n) : config.entities;
+        }
 
         // Load models and configuration on page load
         async function loadModels() {
             try {
-                const res = await fetch('/api/models');
+                const res = await AutoData.api('/api/models');
                 const data = await res.json();
                 const select = document.getElementById('model-select');
                 select.innerHTML = '';
                 if (!data.models || data.models.length === 0) {
-                    select.innerHTML = '<option value="">No models available</option>';
+                    select.innerHTML = '<option value="">No models: add a key in Setup</option>';
+                    select.disabled = true;
+                    if (!document.querySelector('#notices .needs-keys')) {
+                        addNotice('No language model is available yet.', 'error needs-keys', KEYS_LINK);
+                    }
                     return;
                 }
+                document.querySelectorAll('#notices .needs-keys').forEach(n => n.remove());
                 data.models.forEach(m => {
                     const opt = document.createElement('option');
                     opt.value = m.id;
@@ -525,12 +324,15 @@
 
         async function loadConfig() {
             try {
-                const response = await fetch('/api/config');
+                configText = AutoData.hosted ? AutoData.config.get() : null;
+                const response = configText
+                    ? await AutoData.api('/api/config', { config: configText })
+                    : await AutoData.api('/api/config');
                 config = await response.json();
 
                 if (config.error) {
                     document.getElementById('entity-grid').innerHTML =
-                        `<div class="empty-state">Error loading config: ${config.error}<br><a href="/setup">Go to Setup</a></div>`;
+                        `<div class="empty-state">Error loading config: ${esc(config.error)}<br><a href="/setup">Go to Setup</a></div>`;
                     return;
                 }
 
@@ -545,10 +347,21 @@
                 const fieldCount = config.fields?.length || 0;
                 document.getElementById('config-info').textContent =
                     `${entityCount} entities, ${fieldCount} fields`;
+                if (AutoData.hosted) {
+                    const info = document.getElementById('config-info');
+                    if (configText) {
+                        info.insertAdjacentHTML('beforeend', ' · your config · <a href="#" id="use-sample">use the sample</a>');
+                        document.getElementById('use-sample').onclick = (e) => { e.preventDefault(); AutoData.config.clear(); loadConfig(); };
+                    } else {
+                        info.insertAdjacentHTML('beforeend', ' · sample dataset · <a href="/setup">set up your own</a>');
+                    }
+                }
 
                 // Setup entity cards
                 if (config.entities && config.entities.length > 0) {
-                    setupEntityCards(config.entities);
+                    document.getElementById('limit-input').max = AutoData.hosted
+                        ? Math.min(config.entities.length, AutoData.maxEntities) : config.entities.length;
+                    setupEntityCards(runEntities());
                     document.getElementById('start-btn').disabled = false;
                     document.getElementById('status-text').textContent = 'Ready';
                 } else {
@@ -558,7 +371,7 @@
 
             } catch (error) {
                 document.getElementById('entity-grid').innerHTML =
-                    `<div class="empty-state">Failed to load config: ${error.message}<br><a href="/setup">Go to Setup</a></div>`;
+                    `<div class="empty-state">Failed to load config: ${esc(error.message)}<br><a href="/setup">Go to Setup</a></div>`;
             }
         }
 
@@ -579,8 +392,8 @@
                 <div class="entity-card" id="card-${index}">
                     <div class="entity-header">
                         <div>
-                            <div class="entity-name">${name}</div>
-                            <div class="entity-meta">${meta}</div>
+                            <div class="entity-name">${esc(name)}</div>
+                            <div class="entity-meta">${esc(meta)}</div>
                         </div>
                         <div class="process-badge" id="badge-${index}">Pending</div>
                     </div>
@@ -593,7 +406,7 @@
                     </div>
 
                     <div class="search-log" id="log-${index}">
-                        <div class="log-entry" style="color: #555;">Waiting to start...</div>
+                        <div class="log-entry muted">Waiting to start...</div>
                     </div>
 
                     <div class="results-section" id="results-${index}">
@@ -609,7 +422,7 @@
             const time = new Date().toLocaleTimeString('en-US', { hour12: false });
             const entry = document.createElement('div');
             entry.className = `log-entry ${type}`;
-            entry.innerHTML = `<span class="log-time">${time}</span>${message}`;
+            entry.innerHTML = `<span class="log-time">${time}</span>${esc(message)}`;
             log.appendChild(entry);
             log.scrollTop = log.scrollHeight;
         }
@@ -648,10 +461,10 @@
                 const accuracy = s.overall_accuracy ? (s.overall_accuracy * 100).toFixed(0) : 'N/A';
                 html += `
                     <div class="accuracy-bar">
-                        <span style="color: #00ff88;">Accuracy: ${accuracy}%</span>
-                        <span style="margin-left: 15px;">🟢 ${s.exact_matches}</span>
-                        <span style="margin-left: 10px;">🟡 ${s.semantic_matches}</span>
-                        <span style="margin-left: 10px;">🔴 ${s.misses + s.missing}</span>
+                        <span class="acc">Accuracy ${accuracy}%</span>
+                        <span title="exact"><span class="mark exact"></span>${s.exact_matches} exact</span>
+                        <span title="near-match"><span class="mark close"></span>${s.semantic_matches} close</span>
+                        <span title="wrong or missing"><span class="mark miss"></span>${s.misses + s.missing} miss</span>
                     </div>
                 `;
             }
@@ -688,7 +501,9 @@
                 if (evaluation && evaluation.fields) {
                     let fieldEval = evaluation.fields[key];
                     if (fieldEval) {
-                        symbol = fieldEval.symbol || '';
+                        // The evaluator marks fields with 🟢/🟡/🔴; draw them as theme-colored dots.
+                        const kind = { '🟢': 'exact', '🟡': 'close', '🔴': 'miss' }[fieldEval.symbol];
+                        symbol = kind ? `<span class="mark ${kind}" title="${kind}"></span>` : esc(fieldEval.symbol || '');
                         f1Score = fieldEval.f1_score;
                     }
                 }
@@ -706,15 +521,15 @@
                 html += `
                     <div class="result-field">
                         <div class="result-label">
-                            ${label} ${symbol}
+                            ${esc(label)} ${symbol}
                             ${f1Score !== null && f1Score !== undefined ? `<span class="f1-score">F1: ${f1Score.toFixed(2)}</span>` : ''}
                         </div>
                         <div class="result-value ${isUnknown ? 'unknown' : ''}">
-                            ${isUrl && !isUnknown
-                                ? `<a href="${extracted}" target="_blank">${extracted}</a>`
-                                : (extracted || 'Unknown')}
+                            ${isUrl && !isUnknown && AutoData.safeUrl(extracted)
+                                ? `<a href="${esc(AutoData.safeUrl(extracted))}" target="_blank" rel="noopener noreferrer">${esc(extracted)}</a>`
+                                : esc(extracted || 'Unknown')}
                         </div>
-                        ${expected && expected !== 'Not available' ? `<div class="expected-value">Expected: ${expected}</div>` : ''}
+                        ${expected && expected !== 'Not available' ? `<div class="expected-value">Expected: ${esc(expected)}</div>` : ''}
                     </div>
                 `;
             });
@@ -723,121 +538,177 @@
             resultsDiv.classList.add('show');
         }
 
-        function startProcess() {
+        function addNotice(message, kind = '', link = null) {
+            const el = document.createElement('div');
+            el.className = `notice ${kind}`;
+            el.textContent = message;
+            if (link) {
+                const a = Object.assign(document.createElement('a'), { href: link.href, textContent: link.text });
+                el.append(' ', a);
+            }
+            document.getElementById('notices').appendChild(el);
+        }
+
+        const KEYS_LINK = { href: '/setup#keys', text: 'Add your API keys in Setup →' };
+
+        function setRunning(running) {
+            isRunning = running;
+            document.getElementById('start-btn').disabled = running;
+            document.getElementById('model-select').disabled = running || !document.getElementById('model-select').value;
+            document.getElementById('limit-input').disabled = running;
+            document.getElementById('status-indicator').classList.toggle('running', running);
+        }
+
+        function showDownloads(payload) {
+            const name = (config.dataset_name || 'research').replace(/[^\w-]+/g, '_');
+            const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+            const actions = document.getElementById('saved-actions');
+            actions.innerHTML = '';
+            const button = (label, onClick) => {
+                const b = Object.assign(document.createElement('button'), { className: 'secondary', textContent: label });
+                b.onclick = onClick;
+                actions.appendChild(b);
+            };
+            button('Download JSON', () => AutoData.download(`${name}_${stamp}.json`, JSON.stringify(payload, null, 2)));
+            button('Download CSV', () => {
+                const fields = (config.fields || []).map(f => f.key);
+                const entityKeys = (config.entity_schema || {}).fields || Object.keys(payload.results[0]?.entity || {});
+                const cell = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+                const rows = [[...entityKeys, ...fields, 'documents'].map(cell).join(',')];
+                payload.results.forEach(r => rows.push([
+                    ...entityKeys.map(k => r.entity[k]),
+                    ...fields.map(k => r.extracted_info[k]),
+                    r.documents_collected,
+                ].map(cell).join(',')));
+                AutoData.download(`${name}_${stamp}.csv`, rows.join('\n'), 'text/csv');
+            });
+            document.getElementById('saved-info').classList.add('show');
+        }
+
+        const handlers = {
+            notice(data) { addNotice(data.message); },
+            start(data) {
+                const log = document.getElementById(`log-${data.index}`);
+                if (log) log.innerHTML = '';
+                addLog(data.index, `Starting research...`, 'info');
+                updateBadge(data.index, 'Processing');
+            },
+            search(data) {
+                addLog(data.index, `Searching: ${data.description}`, 'info');
+                updateProgress(data.index, data.progress);
+            },
+            result(data) { addLog(data.index, `Found ${data.count} results`, 'success'); },
+            scraping(data) { addLog(data.index, `Scraping: ${data.url}...`, 'info'); },
+            storing(data) { addLog(data.index, `Storing ${data.count} documents`, 'success'); },
+            extracting(data) { addLog(data.index, 'Extracting information...', 'info'); },
+            complete(data) {
+                const m = data.metrics || {};
+                addLog(data.index, `Complete! ${data.documents} docs · ${m.seconds ?? '?'}s · ${fmtUsd(m.cost_usd)} · ${fmtNum((m.input_tokens || 0) + (m.output_tokens || 0))} tokens`, 'success');
+                updateBadge(data.index, 'Complete');
+                updateProgress(data.index, 100);
+                displayResults(data.index, data.extracted_info, data.evaluation);
+            },
+            stats(data) {
+                document.getElementById('total-docs').textContent = data.total_documents;
+                document.getElementById('total-sources').textContent = data.unique_sources;
+                document.getElementById('completion-pct').textContent = data.completion + '%';
+                document.getElementById('accuracy-pct').textContent = fmtPct(data.accuracy);
+                document.getElementById('accuracy-sub').textContent = data.exact_accuracy == null ? 'vs ground truth' : `${fmtPct(data.exact_accuracy)} exact match`;
+                document.getElementById('cost-usd').textContent = fmtUsd(data.total_cost_usd);
+                document.getElementById('cost-sub').textContent = `LLM ${fmtUsd(data.llm_cost_usd)} · search ${fmtUsd(data.search_cost_usd)}`;
+                document.getElementById('token-count').textContent = fmtNum(data.input_tokens + data.output_tokens);
+                document.getElementById('token-sub').textContent = `${fmtNum(data.input_tokens)} in · ${fmtNum(data.output_tokens)} out · ${data.llm_calls} calls`;
+                document.getElementById('elapsed').textContent = Math.round(data.elapsed_seconds) + 's';
+                document.getElementById('elapsed-sub').textContent = `${data.searches} searches`;
+            },
+            done(d) {
+                const st = d.stats || {};
+                const rows = Object.entries(d.per_field || {}).map(([key, c]) => {
+                    const label = (config.fields.find(f => f.key === key) || {}).label || key;
+                    return `<tr><td>${esc(label)}</td><td><span class="acc-bar" style="width:${Math.round(c.accuracy * 80)}px"></span>${fmtPct(c.accuracy)}</td>
+                        <td>${+c.exact}/${+c.scored}</td><td>${+c.semantic}</td><td>${(+c.avg_f1).toFixed(2)}</td></tr>`;
+                }).join('');
+                document.getElementById('field-table').innerHTML =
+                    `<tr><th>Field</th><th>Accuracy</th><th>Exact</th><th>Close (F1≥threshold)</th><th>Avg F1</th></tr>${rows}`;
+                const store = st.document_store === 'memory'
+                    ? 'documents were ranked by keyword match in memory'
+                    : 'embeddings and the vector store run locally';
+                document.getElementById('metrics-note').textContent =
+                    `${st.total_entities} entities · ${fmtPct(st.overall_accuracy)} accurate (${fmtPct(st.exact_accuracy)} exact) over ${st.fields_scored} scored fields · ` +
+                    `${fmtUsd(st.cost_per_entity_usd)} and ${st.seconds_per_entity}s per entity · model ${st.model}. ` +
+                    `Costs are list-price estimates for the LLM and search APIs; scraping is free and ${store}.`;
+                document.getElementById('metrics-panel').classList.add('show');
+                document.getElementById('status-indicator').classList.add('complete');
+                document.getElementById('status-text').textContent = 'Complete';
+            },
+            results(data) { showDownloads(data); },
+            saved(data) {
+                document.getElementById('saved-path').textContent = `Saved to ${data.session_folder}`;
+                document.getElementById('saved-info').classList.add('show');
+            },
+            error(data) {
+                const message = (data && data.error) || 'Unknown error';
+                document.getElementById('status-text').textContent = 'Error';
+                addNotice(message, 'error');
+            },
+        };
+
+        async function startProcess() {
             if (isRunning || !config) return;
 
             const modelSelect = document.getElementById('model-select');
             const selectedModel = modelSelect.value;
-            modelSelect.disabled = true;
+            if (!selectedModel) {
+                if (!document.querySelector('#notices .needs-keys')) {
+                    addNotice('Add an API key for a language model first.', 'error needs-keys', KEYS_LINK);
+                }
+                return;
+            }
 
             // Show active model badge
             const badge = document.getElementById('model-badge');
             badge.textContent = modelSelect.options[modelSelect.selectedIndex]?.text || selectedModel;
             badge.style.display = 'inline';
 
-            isRunning = true;
-            document.getElementById('start-btn').disabled = true;
-            document.getElementById('status-indicator').classList.add('running');
+            setRunning(true);
+            document.getElementById('status-indicator').classList.remove('complete');
             document.getElementById('status-text').textContent = 'Running';
             document.getElementById('stats-bar').classList.add('show');
+            document.getElementById('notices').innerHTML = '';
 
-            // Reset cards
-            setupEntityCards(config.entities);
+            // Reset cards (only the entities this run will process)
+            const entities = runEntities();
+            setupEntityCards(entities);
+            document.getElementById('metrics-panel').classList.remove('show');
+            document.getElementById('saved-info').classList.remove('show');
+            document.getElementById('saved-path').textContent = '';
+            document.getElementById('saved-actions').innerHTML = '';
 
-            // Start SSE connection with selected model
-            const url = `/api/research/process${selectedModel ? '?model=' + encodeURIComponent(selectedModel) : ''}`;
-            eventSource = new EventSource(url);
-
-            eventSource.addEventListener('start', (e) => {
-                const data = JSON.parse(e.data);
-                const log = document.getElementById(`log-${data.index}`);
-                if (log) log.innerHTML = '';
-                addLog(data.index, `Starting research...`, 'info');
-                updateBadge(data.index, 'Processing');
-            });
-
-            eventSource.addEventListener('search', (e) => {
-                const data = JSON.parse(e.data);
-                addLog(data.index, `Searching: ${data.description}`, 'info');
-                updateProgress(data.index, data.progress);
-            });
-
-            eventSource.addEventListener('result', (e) => {
-                const data = JSON.parse(e.data);
-                addLog(data.index, `Found ${data.count} results`, 'success');
-            });
-
-            eventSource.addEventListener('scraping', (e) => {
-                const data = JSON.parse(e.data);
-                addLog(data.index, `Scraping: ${data.url}...`, 'info');
-            });
-
-            eventSource.addEventListener('storing', (e) => {
-                const data = JSON.parse(e.data);
-                addLog(data.index, `Storing ${data.count} documents`, 'success');
-            });
-
-            eventSource.addEventListener('extracting', (e) => {
-                const data = JSON.parse(e.data);
-                addLog(data.index, 'Extracting information...', 'info');
-            });
-
-            eventSource.addEventListener('complete', (e) => {
-                const data = JSON.parse(e.data);
-                addLog(data.index, `Complete! ${data.documents} docs`, 'success');
-                updateBadge(data.index, 'Complete');
-                updateProgress(data.index, 100);
-                displayResults(data.index, data.extracted_info, data.evaluation);
-            });
-
-            eventSource.addEventListener('stats', (e) => {
-                const data = JSON.parse(e.data);
-                document.getElementById('total-docs').textContent = data.total_documents;
-                document.getElementById('total-sources').textContent = data.unique_sources;
-                document.getElementById('completion-pct').textContent = data.completion + '%';
-            });
-
-            eventSource.addEventListener('done', (e) => {
-                document.getElementById('status-indicator').classList.remove('running');
-                document.getElementById('status-indicator').classList.add('complete');
-                document.getElementById('status-text').textContent = 'Complete';
-            });
-
-            eventSource.addEventListener('saved', (e) => {
-                const data = JSON.parse(e.data);
-                document.getElementById('saved-path').textContent = data.session_folder;
-                document.getElementById('saved-info').classList.add('show');
-                eventSource.close();
-                isRunning = false;
-                document.getElementById('start-btn').disabled = false;
-                document.getElementById('model-select').disabled = false;
-            });
-
-            eventSource.addEventListener('error', (e) => {
-                try {
-                    const data = JSON.parse(e.data);
-                    document.getElementById('status-text').textContent = 'Error: ' + data.error;
-                } catch {
-                    document.getElementById('status-text').textContent = 'Connection error';
+            const body = { model: selectedModel, limit: entities.length };
+            if (configText) body.config = configText;
+            try {
+                await AutoData.stream('/api/research/process', body, (type, data) => {
+                    if (handlers[type]) handlers[type](data);
+                });
+                if (document.getElementById('status-text').textContent === 'Running') {
+                    document.getElementById('status-text').textContent = 'Stopped';
                 }
-                eventSource.close();
-                isRunning = false;
-                document.getElementById('start-btn').disabled = false;
-                document.getElementById('model-select').disabled = false;
-            });
-
-            eventSource.onerror = () => {
-                document.getElementById('status-indicator').classList.remove('running');
-                document.getElementById('status-text').textContent = 'Disconnected';
-                isRunning = false;
-                document.getElementById('start-btn').disabled = false;
-                document.getElementById('model-select').disabled = false;
-            };
+            } catch (err) {
+                document.getElementById('status-text').textContent = 'Error';
+                addNotice(err.message || 'Connection error', 'error');
+            } finally {
+                setRunning(false);
+            }
         }
+
+        document.getElementById('limit-input').addEventListener('input', () => {
+            if (!isRunning && config && config.entities) setupEntityCards(runEntities());
+        });
 
         // Initialize
         loadModels();
         loadConfig();
+        document.addEventListener('autodata:keys', loadModels);
     </script>
 </body>
 </html>

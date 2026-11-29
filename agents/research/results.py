@@ -1,5 +1,5 @@
 """
-Persist one research run to research_results/<timestamp>/.
+Persist one research run to results/research/<timestamp>/.
 
 Files written per session:
   full_results.json    everything process_entity() returned, including sources
@@ -21,21 +21,23 @@ from datetime import datetime
 from pathlib import Path
 from typing import Dict, List
 
-from core.config_helpers import get_entity_display, get_entity_schema, load_config
+from agents.research.config import PROJECT_ROOT, get_entity_display, get_entity_schema, load_config
+
+RESULTS_DIR = PROJECT_ROOT / "results" / "research"
 
 
 class ResultsManager:
-    def __init__(self, base_dir: str = "research_results"):
+    def __init__(self, base_dir: Path = RESULTS_DIR):
         self.base_dir = Path(base_dir)
-        self.base_dir.mkdir(exist_ok=True)
+        self.base_dir.mkdir(parents=True, exist_ok=True)
 
     def create_session_folder(self) -> Path:
         folder = self.base_dir / datetime.now().strftime("%Y%m%d_%H%M%S")
         folder.mkdir(exist_ok=True)
         return folder
 
-    def save_session(self, results: List[Dict], stats: Dict, folder: Path) -> Dict[str, str]:
-        config = load_config()
+    def save_session(self, results: List[Dict], stats: Dict, folder: Path, config=None) -> Dict[str, str]:
+        config = config if config is not None else load_config()
         fields = getattr(config, "EXTRACTION_FIELDS", []) or []
         entity_fields = get_entity_schema(config)["fields"]
         stats = {**stats, "timestamp": datetime.now().isoformat(), "session_folder": str(folder)}

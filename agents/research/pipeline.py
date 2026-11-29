@@ -2,13 +2,19 @@
 Research pipeline: web search -> scrape -> vector store -> RAG extraction.
 
 Everything dataset-specific (entities, fields, search templates, prompt) comes
-from pipeline_config.py, so the same code runs for people, companies, etc.
+from the config (config/pipeline_config.py, or one submitted with the request), so the
+same code runs for people, companies, etc. Credentials come from the request's `keys`
+or the environment (core.llm.get_key).
+
+Document storage is the local Milvus vector store when it is available, otherwise an
+in-memory keyword store for the duration of the run (always on the hosted site).
 
 Components (in the order process_entity() uses them):
   generate_search_queries   fill SEARCH_QUERY_TEMPLATES with the entity's field values
   search                    Serper first, Google Custom Search as fallback
   scrape_content            fetch a URL, strip boilerplate, keep the first 5000 chars
-  store_in_vector_db        embed texts with BGE and insert into Milvus Lite
+  store_in_vector_db        embed texts with BGE and store them in the local Milvus (agents/research/vectordb.py),
+                            or keep them in memory (agents/research/memory_store.py)
   semantic_search_vdb       cosine-similarity retrieval scoped to one entity
   extract_entity_info       per-field retrieval -> one LLM call -> JSON + confidence
   vdb_retry_missing_fields  second focused LLM pass for empty / low-confidence fields
@@ -22,17 +28,19 @@ from typing import Dict, List, Optional
 import requests
 from bs4 import BeautifulSoup
 from dotenv import load_dotenv
-from pymilvus import Collection, CollectionSchema, DataType, FieldSchema, connections, utility
-from sentence_transformers import SentenceTransformer
 
-from core.config_helpers import get_entity_display, get_entity_primary_value, get_entity_schema, load_config
-from core.llm import DEFAULT_MODEL, MODEL_CONFIGS, build_llm_client, chat_json
+from agents.research.config import get_entity_display, get_entity_primary_value, get_entity_schema, load_config
+from agents.research.memory_store import MemoryStore
+from core.llm import DEFAULT_MODEL, HOSTED, MODEL_CONFIGS, build_llm_client, chat_json, estimate_cost, get_key
 
 load_dotenv()
 
-EMBEDDING_MODEL = "BAAI/bge-small-en-v1.5"
-MILVUS_URI = "./milvus_research.db"
 MISSING_MARKERS = ("not available", "unable to retrieve")
+
+# Search list prices (checked 2026-11-24): Serper starter pack $50 / 50k credits (1 credit per query
+# of <=10 results; the first 2,500 are free); Google Custom Search $5 per 1k queries beyond 100/day.
+SERPER_USD_PER_CREDIT = 0.001
+GOOGLE_CSE_USD_PER_QUERY = 0.005
 
 # URL suffixes that are never worth fetching as HTML.
 SKIP_EXTENSIONS = (
@@ -49,64 +57,75 @@ def _is_missing(value) -> bool:
 
 
 class ResearchPipeline:
-    def __init__(self, model: str = DEFAULT_MODEL, collection_name: str = "research_data"):
+    def __init__(self, model: str = DEFAULT_MODEL, keys: Optional[Dict] = None, config=None):
+        """`keys`: per-request credentials; `config`: a parsed config (default: the file on disk)."""
         self.model = model
-        self.collection_name = collection_name
-        self.embedder: Optional[SentenceTransformer] = None
-        self.collection: Optional[Collection] = None
+        self.keys = keys
+        self.config = config if config is not None else load_config()
+        self.store = None  # VectorStore or MemoryStore, chosen in initialize()
+        self.store_notice = None  # why the in-memory store is used, if it is
+        self.dataset = getattr(self.config, "DATASET_NAME", "") or "default"  # scopes VDB rows
         self.llm = None
-        self.serper_key = os.getenv("SERPER_API_KEY") or os.getenv("SERPER")
-        self.google_key = os.getenv("GOOGLE_CUSTOM_SEARCH_KEY")
-        self.google_cse = os.getenv("GOOGLE_CSE_ID")
+        self.serper_key = get_key("SERPER_API_KEY", keys) or (None if HOSTED else os.getenv("SERPER"))
+        self.google_key = get_key("GOOGLE_CUSTOM_SEARCH_KEY", keys)
+        self.google_cse = get_key("GOOGLE_CSE_ID", keys)
         self.search_count = 0
+        self.serper_credits = 0
+        self.google_queries = 0
 
     # ── lifecycle ────────────────────────────────────────────────────────────
 
     def initialize(self):
-        """Load the embedding model, the LLM client and the Milvus collection."""
-        print(f"[INIT] Loading embedding model {EMBEDDING_MODEL}...")
-        self.embedder = SentenceTransformer(EMBEDDING_MODEL)
+        """Load the LLM client and the document store (Milvus + embeddings, else in-memory)."""
         try:
-            self.llm = build_llm_client(self.model)
+            self.llm = build_llm_client(self.model, self.keys)
             print(f"[OK] LLM: {MODEL_CONFIGS[self.model]['label']}")
         except ValueError as e:
             print(f"[WARN] {e} — extraction will be skipped")
-        self._init_milvus()
-
-    def _init_milvus(self):
-        connections.connect("default", uri=MILVUS_URI)
-        if utility.has_collection(self.collection_name):
-            self.collection = Collection(self.collection_name)
+        if HOSTED:
+            self.store = MemoryStore()
+            self.store_notice = "Hosted demo: documents are ranked by keyword match in memory (no vector store)."
         else:
-            schema = CollectionSchema([
-                FieldSchema("id", DataType.INT64, is_primary=True, auto_id=True),
-                FieldSchema("entity_id", DataType.VARCHAR, max_length=200),
-                FieldSchema("text", DataType.VARCHAR, max_length=5000),
-                FieldSchema("url", DataType.VARCHAR, max_length=500),
-                FieldSchema("query_type", DataType.VARCHAR, max_length=100),
-                FieldSchema("embedding", DataType.FLOAT_VECTOR,
-                            dim=self.embedder.get_sentence_embedding_dimension()),
-            ])
-            self.collection = Collection(self.collection_name, schema)
-            self.collection.create_index("embedding", {
-                "metric_type": "COSINE", "index_type": "IVF_FLAT", "params": {"nlist": 128},
-            })
-        self.collection.load()
-        print(f"[OK] Milvus collection '{self.collection_name}' ready")
+            try:
+                from agents.research.vectordb import get_embedder, get_store  # heavy: torch + pymilvus
+                embedder = get_embedder()
+                self.store = get_store()
+                dim_fn = getattr(embedder, "get_embedding_dimension", None) or embedder.get_sentence_embedding_dimension
+                self.store.ensure_collection(dim_fn())
+            except Exception as e:
+                self.store = MemoryStore()
+                self.store_notice = (f"Vector store unavailable ({type(e).__name__}: {e}); "
+                                     "using in-memory keyword ranking for this run.")
+        if self.store_notice:
+            print(f"[WARN] {self.store_notice}")
+        print(f"[OK] Document store: {self.store.uri} / {self.store.collection}")
 
     def cleanup(self):
-        try:
-            if self.collection:
-                self.collection.release()
-            connections.disconnect("default")
-        except Exception:
-            pass
+        """Nothing to release: the shared vector store and embedder live for the whole process."""
+
+    def metrics(self) -> Dict:
+        """Usage and estimated USD cost so far. Embeddings, scraping and the document store
+        cost nothing; LLM and search costs are list-price estimates."""
+        usage = dict(getattr(self.llm, "usage", None) or {"calls": 0, "input_tokens": 0, "output_tokens": 0})
+        llm_cost = estimate_cost(self.model, usage)
+        search_cost = self.serper_credits * SERPER_USD_PER_CREDIT + self.google_queries * GOOGLE_CSE_USD_PER_QUERY
+        return {
+            "model": self.model,
+            "llm_calls": usage["calls"],
+            "input_tokens": usage["input_tokens"],
+            "output_tokens": usage["output_tokens"],
+            "llm_cost_usd": None if llm_cost is None else round(llm_cost, 6),
+            "searches": self.search_count,
+            "serper_credits": self.serper_credits,
+            "search_cost_usd": round(search_cost, 6),
+            "total_cost_usd": None if llm_cost is None else round(llm_cost + search_cost, 6),
+        }
 
     # ── search ───────────────────────────────────────────────────────────────
 
     def generate_search_queries(self, entity: Dict) -> List[Dict]:
         """Substitute {{field}} / {field} placeholders in each template with entity values."""
-        config = load_config()
+        config = self.config
         templates = getattr(config, "SEARCH_QUERY_TEMPLATES", None) or [
             "{{%s}} profile" % get_entity_schema(config)["primary_field"],
         ]
@@ -142,9 +161,11 @@ class ResearchPipeline:
             r = requests.post("https://google.serper.dev/search", timeout=10,
                               headers={"X-API-KEY": self.serper_key}, json={"q": query, "num": num})
             r.raise_for_status()
+            data = r.json()
             self.search_count += 1
+            self.serper_credits += int(data.get("credits", 1) or 1)  # Serper reports credits used
             return [{"title": x.get("title", ""), "url": x.get("link", ""), "description": x.get("snippet", "")}
-                    for x in r.json().get("organic", [])]
+                    for x in data.get("organic", [])]
         except Exception as e:
             print(f"[ERROR] Serper: {e}")
             return []
@@ -155,6 +176,7 @@ class ResearchPipeline:
                              params={"key": self.google_key, "cx": self.google_cse, "q": query, "num": num})
             r.raise_for_status()
             self.search_count += 1
+            self.google_queries += 1
             return [{"title": x.get("title", ""), "url": x.get("link", ""), "description": x.get("snippet", "")}
                     for x in r.json().get("items", [])]
         except Exception as e:
@@ -184,33 +206,19 @@ class ResearchPipeline:
 
     # ── vector store ─────────────────────────────────────────────────────────
 
-    def _embed(self, text: str) -> List[float]:
-        return self.embedder.encode(text, normalize_embeddings=True).tolist()
-
     def store_in_vector_db(self, entity_id: str, docs: List[Dict]):
-        """Insert documents ({text, url, query_type}) for one entity and flush."""
+        """Replace the entity's documents ({text, url, query_type}) in the vector store.
+        With no new documents (e.g. search failed) the previous ones are kept."""
         if not docs:
+            print("[VDB] No documents to store; keeping previous ones")
             return
-        self.collection.insert([
-            [entity_id] * len(docs),
-            [d["text"] for d in docs],
-            [d["url"] for d in docs],
-            [d["query_type"] for d in docs],
-            [self._embed(d["text"]) for d in docs],
-        ])
-        self.collection.flush()
-        print(f"[OK] Stored {len(docs)} documents")
+        n = self.store.replace_entity_docs(self.dataset, entity_id, docs)
+        print(f"[OK] Stored {n} documents for {entity_id}")
 
     def semantic_search_vdb(self, entity_id: str, query: str, top_k: int = 5) -> List[Dict]:
-        """Top-k documents for `query`, restricted to the given entity."""
+        """Top-k documents for `query`, restricted to the given entity in the current dataset."""
         try:
-            hits = self.collection.search(
-                data=[self._embed(query)], anns_field="embedding", limit=top_k,
-                param={"metric_type": "COSINE", "params": {"nprobe": 16}},
-                expr=f'entity_id == "{entity_id}"', output_fields=["text", "url", "query_type"],
-            )[0]
-            return [{"text": h.entity.get("text"), "url": h.entity.get("url"),
-                     "query_type": h.entity.get("query_type"), "score": round(h.score, 4)} for h in hits]
+            return self.store.search(query, self.dataset, entity_id, top_k)
         except Exception as e:
             print(f"[WARN] VDB search failed: {e}")
             return []
@@ -220,7 +228,7 @@ class ResearchPipeline:
     def _retrieve_context(self, entity: Dict, entity_id: str, fields: List[Dict],
                           top_k: int, max_docs: int) -> str:
         """One VDB query per field, deduplicated by URL, formatted as numbered sources."""
-        name = get_entity_primary_value(entity)
+        name = get_entity_primary_value(entity, self.config)
         seen, docs = set(), []
         for f in fields:
             query = f"{name} {f.get('label', '')} {f.get('description', '')}"
@@ -238,7 +246,7 @@ class ResearchPipeline:
         """Retrieve field-relevant context from the VDB and ask the LLM for all fields at once."""
         if not self.llm:
             return {"error": "LLM not configured"}
-        config = load_config()
+        config = self.config
         fields = getattr(config, "EXTRACTION_FIELDS", []) or []
         context = self._retrieve_context(entity, entity_id, fields, top_k=4, max_docs=12)
 
@@ -277,7 +285,7 @@ class ResearchPipeline:
         if not weak:
             return info
 
-        config = load_config()
+        config = self.config
         by_key = {f["key"]: f for f in getattr(config, "EXTRACTION_FIELDS", []) or []}
         fields = [by_key.get(k, {"key": k, "label": k}) for k in sorted(weak)]
         context = self._retrieve_context(entity, entity_id, fields, top_k=5, max_docs=10)
@@ -308,7 +316,7 @@ class ResearchPipeline:
         (search, result, scraping, storing, extracting) for live UIs.
         """
         emit = on_event or (lambda *_: None)
-        config = load_config()
+        config = self.config
         entity_id = get_entity_primary_value(entity, config)
         print(f"\n=== {get_entity_display(entity, config)} ===")
 
