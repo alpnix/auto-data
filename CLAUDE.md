@@ -13,6 +13,7 @@ only in the explanation and the footer ("Built for C2i, Davidson College"). The 
 ## Run locally
 
 - Use the venv: `.venv/bin/pip install -r requirements.txt` (Python 3.12). The system `python3` has no dependencies installed.
+- `requirements.lock.txt` pins the exact tested versions for anyone replicating the results. When `requirements.txt` changes, regenerate it from a fresh venv (`pip install -r requirements.txt && pip freeze`) and re-run the tests.
 - Put keys in `.env` (see `.env.example`). The user edits `.env` themselves. Never print, echo or commit key values. Add placeholders and name the keys only.
 - Start the app: `.venv/bin/python app.py` → http://localhost:8080, with pages `/` (overview) and `/try` (keys, pick or draft a job, edit rows and fields, run with live progress). `/run`, `/setup` and `/research` redirect to `/try`.
   - Flask caches templates outside debug mode. Restart after template or CSS edits. To free the port: `lsof -tiTCP:8080 -sTCP:LISTEN | xargs kill`.
@@ -56,7 +57,7 @@ only in the explanation and the footer ("Built for C2i, Davidson College"). The 
   - Never merge to `main` or push without asking.
   - Several sessions may edit this repo at the same time. Check `git status` and `git log` before committing, and message the other session before touching a branch it works on.
   - Before deleting a merged branch, `git fetch` and confirm its local and remote tips are in `main`: another session may have pushed after the merge.
-- Never commit `.env`, `results/` or `requirements.freeze.txt`. Never install from `requirements.freeze.txt` either.
+- Never commit `.env` or `results/`. Never commit a `pip freeze` of the working venv: it picks up leftovers; build the lock file from a fresh venv.
 - UI:
   - Shared theme tokens are in `:root` of `static/css/auto-data.css`. Shared JS is `window.AutoData` (`static/js/auto-data.js`), loaded without `defer`.
   - Every scraped or LLM value put into `innerHTML` goes through `AutoData.esc()`. Links are built only through `AutoData.safeUrl()`.
@@ -71,4 +72,3 @@ only in the explanation and the footer ("Built for C2i, Davidson College"). The 
 - macOS has no `timeout`, and `sed -i` needs the BSD form `sed -i ''`.
 - Some sites (e.g. amherst.edu) return 403/405 to the page fetcher. Don't spoof user agents; the agent relies on search snippets.
 - CSVs exported from Excel start with a byte-order mark. The job loader reads them as `utf-8-sig`; do the same in any new CSV code.
-- `data/vectordb/` may still exist locally from the retired Milvus pipeline. It's gitignored and unused.

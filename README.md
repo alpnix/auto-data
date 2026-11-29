@@ -45,8 +45,8 @@ The same agent runs everywhere: the web app, `python -m agents.run` for one job,
 ## Quick start
 
 ```bash
-pip install -r requirements.txt
-cp .env.example .env          # fill in the keys you need (see below)
+pip install -r requirements.txt   # Python 3.12; or requirements.lock.txt for the exact tested versions
+cp .env.example .env              # fill in the keys you need (see below)
 ```
 
 **Web app**
@@ -98,7 +98,7 @@ The web app's model dropdowns only list models whose credentials are present. Ke
 
 ### Hosted demo (Vercel)
 
-`scripts/deploy_vercel.sh` deploys the web app as a bring-your-own-key demo (`VERCEL_PROJECT=<name>` to deploy your own copy; needs the Vercel CLI, logged in). It deploys an allow-listed copy of the app (the agent, the jobs and their data files) with `deploy/requirements-vercel.txt` (no boto3 or openpyxl) and `deploy/vercel.json`, never `.env`, and sets no server-side keys. On Vercel (`VERCEL=1`; force it locally with `AUTO_DATA_HOSTED=1`) the app runs in hosted mode:
+`scripts/deploy_vercel.sh` deploys the web app as a bring-your-own-key demo (`VERCEL_PROJECT=<name>` to deploy your own copy; needs the Vercel CLI, logged in). It deploys an allow-listed copy of the app (the agent, the jobs and their data files) with `deploy/requirements-vercel.txt` (no boto3) and `deploy/vercel.json`, never `.env`, and sets no server-side keys. On Vercel (`VERCEL=1`; force it locally with `AUTO_DATA_HOSTED=1`) the app runs in hosted mode:
 
 - only keys sent by the visitor's browser are used, never server environment variables or AWS roles; Bedrock needs a Bedrock API key;
 - *your own job* is kept in the visitor's browser and parsed as data (`parse_config_source`), never executed; jobs from the browser can't attach code (checks are only for built-in jobs);
