@@ -1,0 +1,79 @@
+institution_id,institution_name,state,admissions_url
+C001,Davidson College,North Carolina,https://www.davidson.edu/admission-and-financial-aid
+C002,Wake Forest University,North Carolina,https://admissions.wfu.edu
+C003,University of North Carolina at Chapel Hill,North Carolina,https://admissions.unc.edu
+C004,Emory University,Georgia,https://apply.emory.edu/index.html
+C005,Georgia Institute of Technology,Georgia,https://admission.gatech.edu/
+C006,University of Virginia,Virginia,https://admission.virginia.edu/
+C007,Washington and Lee University,Virginia,https://www.wlu.edu/admissions
+C008,University of Richmond,Virginia,https://admission.richmond.edu/
+C009,William & Mary,Virginia,https://www.wm.edu/admission/undergraduateadmission/
+C010,Amherst College,Massachusetts,https://www.amherst.edu/admission
+C011,Vanderbilt University,Tennessee,https://admissions.vanderbilt.edu/
+C012,Columbia University,New York,https://undergrad.admissions.columbia.edu/
+C013,Yale University,Connecticut,https://admissions.yale.edu/
+C014,California Institute of Technology,California,https://www.admissions.caltech.edu/apply
+C015,Stanford University,California,https://admission.stanford.edu/
+C016,Harvard University,Massachusetts,https://college.harvard.edu/admissions
+C017,University of Chicago,Illinois,https://www.uchicago.edu/admissions
+C018,Duke University,North Carolina,https://admissions.duke.edu/
+C019,Massachusetts Institute of Technology,Massachusetts,https://mitadmissions.org/
+C020,Princeton University,New Jersey,https://admission.princeton.edu/
+C021,Northeastern University,Massachusetts,https://admissions.northeastern.edu/
+C022,Brown University,Rhode Island,https://admission.brown.edu/
+C023,University of Pennsylvania,Pennsylvania,https://admissions.upenn.edu
+C024,Dartmouth College,New Hampshire,https://admissions.dartmouth.edu
+C025,Johns Hopkins University,Maryland,https://apply.jhu.edu/
+C026,Pomona College,California,https://www.pomona.edu/admissions
+C027,Colby College,Maine,https://afa.colby.edu
+C028,Bowdoin College,Maine,https://www.bowdoin.edu/admissions/
+C029,Middlebury College,Vermont,https://www.middlebury.edu/college/admissions
+C030,Rice University,Texas,https://admission.rice.edu
+C031,Williams College,Massachusetts,https://www.williams.edu/admission-aid/
+C032,Cornell University,New York,https://admissions.cornell.edu
+C033,Barnard College,New York,https://barnard.edu/admissions-aid
+C034,"University of California, Los Angeles",California,https://admission.ucla.edu
+C035,Claremont McKenna College,California,https://www.cmc.edu/admission
+C036,University of Southern California,California,https://admission.usc.edu/
+C037,Boston University,Massachusetts,https://www.bu.edu/admissions/
+C038,Haverford College,Pennsylvania,https://www.haverford.edu/admission
+C039,Swarthmore College,Pennsylvania,https://www.swarthmore.edu/admissions-aid
+C040,Tufts University,Massachusetts,https://www.tufts.edu/admissions
+C041,Boston College,Massachusetts,https://www.bc.edu/bc-web/admission.html
+C042,Vassar College,New York,https://www.vassar.edu/admission
+C043,Washington University of Science and Technology,Virginia,
+C044,Northwestern University,Illinois,https://admissions.northwestern.edu/
+C045,New York University,New York,https://www.nyu.edu/admissions.html
+C046,"University of California, Berkeley",California,https://www.berkeley.edu/admissions/
+C047,University of Notre Dame,Indiana,https://www.nd.edu/admissions/
+C048,Carnegie Mellon University,Pennsylvania,https://www.cmu.edu/admission/admission
+C049,College of the Ozarks,Missouri,https://www.cofo.edu/Admissions
+C050,Washington University in St. Louis,Missouri,https://admissions.washu.edu/
+C051,Harvey Mudd College,California,https://www.hmc.edu/admission/
+C053,Georgetown University,District of Columbia,https://uadmissions.georgetown.edu/
+C055,Bates College,Maine,https://www.bates.edu/admission/
+C056,Hamilton College,New York,https://www.hamilton.edu/ADMISSION
+C057,Colgate University,New York,https://www.colgate.edu/admission-aid
+C058,Tulane University of Louisiana,Louisiana,https://admission.tulane.edu/
+C059,Wellesley College,Massachusetts,https://www.wellesley.edu/admission-aid
+C060,Grinnell College,Iowa,https://www.grinnell.edu/admission
+C061,"University of Michigan, Ann Arbor",Michigan,https://admissions.umich.edu/
+C062,Wesleyan University,Connecticut,https://www.wesleyan.edu/admission/
+C063,Northeastern University Oakland,California,
+C064,Babson College,Massachusetts,
+C065,Denison University,Ohio,
+C066,College of the Holy Cross,Massachusetts,
+C067,Colorado College,Colorado,
+C068,University of Miami,Florida,
+C069,Berea College,Kentucky,
+C070,Carleton College,Minnesota,
+C071,Florida Agricultural and Mechanical University,Florida,
+C072,The Cooper Union for the Advancement of Science and Art,New York,
+C073,Hillsdale College,Michigan,
+C074,Smith College,Massachusetts,
+C075,Skidmore College,New York,
+C076,Dallas Christian College,Texas,
+C077,University of Florida,Florida,
+C078,Florida State University,Florida,
+C079,Reed College,Oregon,
+C080,Spelman College,Georgia,

@@ -6,9 +6,11 @@ Workbook layout (see the workbook's Read Me sheet):
   Lists             hidden sheet; one column per drop-down (header in row 1)
 
 Components:
-  FIELD_KEYS        the 36 output keys, in column order (from row 5)
+  field_keys        the 36 output keys, in column order (from row 5)
   load_colleges     prefilled rows (institution_id, institution_name, state, admissions_url)
   load_allowed      {field key: [allowed values]} from the Lists sheet
+  export_job        writes the college-audit job's fields.json and colleges.csv from the workbook
+                    (python -m agents.audit.workbook), so the agent never needs openpyxl at run time
   write_outputs     coded.csv (row-5 key order) + an .xlsx copy with the codes filled in
 
 openpyxl cannot keep this workbook's drop-down extension, so the .xlsx copy has
@@ -16,6 +18,8 @@ no drop-downs. The original workbook is never modified.
 """
 
 import csv
+import json
+import re
 import warnings
 from pathlib import Path
 from typing import Dict, List
@@ -104,3 +108,52 @@ def write_outputs(path: Path, coded: Dict[str, Dict], out_dir: Path) -> Dict[str
         for row in coded.values():
             w.writerow(row)
     return {"csv": csv_path, "xlsx": xlsx}
+
+
+# ── export for the college-audit job (jobs/college-audit/) ───────────────────
+
+ROOT = Path(__file__).resolve().parents[2]
+AUDIT_DATA = ROOT / "data" / "college_audit"
+JOB_DIR = ROOT / "jobs" / "college-audit"
+# Output columns the code fills in (identity, run metadata, fetch log); the model never sees them as fields.
+FILLED_BY_CODE = ("institution_id", "institution_name", "state", "coder", "audit_date", "pages_consulted")
+OPTIONAL = ("admissions_url", "notes")
+
+
+def field_descriptions(instructions: str) -> Dict[str, str]:
+    """`field key` -> format text, from the Section 7 table of the coding instructions."""
+    out = {}
+    for m in re.finditer(r"^\|\s*[A-Z]{1,2}\s*\|\s*`(\w+)`\s*\|\s*(.+?)\s*\|\s*$", instructions, flags=re.M):
+        out[m.group(1)] = m.group(2).replace("`", "")
+    return out
+
+
+def export_job(workbook: Path = AUDIT_DATA / "workbook.xlsx", instructions: Path = AUDIT_DATA / "instructions.md",
+               job_dir: Path = JOB_DIR) -> Dict[str, Path]:
+    """Workbook -> jobs/college-audit/fields.json (model fields, allowed values, descriptions) and
+    data/college_audit/colleges.csv (the prefilled rows). Re-run after editing the workbook."""
+    keys, allowed = field_keys(workbook), load_allowed(workbook)
+    descriptions = field_descriptions(instructions.read_text())
+    fields = []
+    for k in keys:
+        if k in FILLED_BY_CODE:
+            continue
+        f = {"key": k, "label": k, "description": descriptions.get(k, "")}
+        if allowed.get(k):
+            f["allowed"] = allowed[k]
+        if k in OPTIONAL:
+            f["required"] = False
+        fields.append(f)
+    fields_path = job_dir / "fields.json"
+    fields_path.write_text(json.dumps({"output_columns": keys, "fields": fields}, indent=2, ensure_ascii=False) + "\n")
+    rows_path = workbook.parent / "colleges.csv"
+    with open(rows_path, "w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=list(PREFILLED))
+        w.writeheader()
+        w.writerows(load_colleges(workbook))
+    return {"fields": fields_path, "rows": rows_path}
+
+
+if __name__ == "__main__":
+    for kind, path in export_job().items():
+        print(f"wrote {kind}: {path.relative_to(ROOT)}")

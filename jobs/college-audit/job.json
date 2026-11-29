@@ -1,0 +1,19 @@
+{
+  "title": "College access audit",
+  "summary": "Codes how selective colleges present access and affordability (racial language, targeted outreach, fly-in programs, affordability promises, no-loan and need-blind policies) against C2i's codebook, with a word-for-word quote behind each finding.",
+  "kind": "audit",
+  "row_label": "college",
+  "instructions": ["../../data/college_audit/instructions.md"],
+  "rows": {"file": "../../data/college_audit/colleges.csv", "id": "institution_id"},
+  "fields": "fields.json",
+  "seed_queries": [
+    "{institution_name} financial aid no-loan tuition promise income",
+    "{institution_name} admissions need-blind",
+    "{institution_name} admissions first-generation low-income rural outreach",
+    "{institution_name} admissions fly-in diversity visit program"
+  ],
+  "seed_urls": ["{admissions_url}"],
+  "budget": {"max_rounds": 5, "max_pages": 25, "pages_per_round": 6, "queries_per_round": 4,
+             "chars_per_round": 60000, "max_output_tokens": 5000},
+  "checks": "college_audit"
+}

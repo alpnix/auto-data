@@ -1,0 +1,103 @@
+{
+  "title": "Faculty research",
+  "summary": "Education, rank, departments and contact details for faculty members, checked against C2i's Amherst College dataset.",
+  "kind": "research",
+  "row_label": "faculty member",
+  "instructions": [
+    "instructions.md"
+  ],
+  "rows": {
+    "file": "../../data/faculty/faculty_dataset_100.csv",
+    "columns": {
+      "name": "Name",
+      "institution": "Institution"
+    },
+    "clean": {
+      "institution": "^\\d+\\s*-\\s*|\\s*\\([A-Z]{2}\\)$"
+    },
+    "id": "name"
+  },
+  "answer_key": {
+    "columns": {
+      "phd": "PhD",
+      "bachelors": "Bachelor's",
+      "alum_status": "Alum Status",
+      "email": "Email",
+      "rank": "Rank",
+      "gender": "Gender",
+      "department_1": "Department 1",
+      "department_2": "Department 2",
+      "profile_link": "Profile Link"
+    }
+  },
+  "fields": [
+    {
+      "key": "phd",
+      "label": "PhD",
+      "description": "University that awarded the PhD / doctorate",
+      "example": "Cornell University"
+    },
+    {
+      "key": "bachelors",
+      "label": "Bachelor's",
+      "description": "University that awarded the bachelor's degree (BA/BS)",
+      "example": "Carleton College"
+    },
+    {
+      "key": "alum_status",
+      "label": "Alum Status",
+      "description": "'Alum' if any degree is from the current institution, else 'Non-Alum'",
+      "example": "Non-Alum"
+    },
+    {
+      "key": "email",
+      "label": "Email",
+      "description": "Institutional email address",
+      "example": "jdoe@amherst.edu"
+    },
+    {
+      "key": "rank",
+      "label": "Rank",
+      "description": "Academic rank: Assistant, Associate, Full, Emeritus, Lecturer",
+      "example": "Associate"
+    },
+    {
+      "key": "gender",
+      "label": "Gender",
+      "description": "Man or Woman, only if publicly stated or clear from pronouns",
+      "example": "Woman"
+    },
+    {
+      "key": "department_1",
+      "label": "Department 1",
+      "description": "Primary department or program",
+      "example": "American Studies"
+    },
+    {
+      "key": "department_2",
+      "label": "Department 2",
+      "description": "Secondary / joint department, if any",
+      "example": "History"
+    },
+    {
+      "key": "profile_link",
+      "label": "Profile Link",
+      "description": "URL of the official faculty profile page",
+      "example": "https://www.amherst.edu/people/facstaff/jdoe"
+    }
+  ],
+  "seed_queries": [
+    "{name} {institution} faculty profile",
+    "{name} {institution} PhD bachelor's education",
+    "{name} {institution} CV curriculum vitae",
+    "{name} {institution} professor department email"
+  ],
+  "budget": {
+    "max_rounds": 3,
+    "max_pages": 10,
+    "pages_per_round": 4,
+    "queries_per_round": 3,
+    "chars_per_round": 30000,
+    "max_output_tokens": 3000
+  }
+}
