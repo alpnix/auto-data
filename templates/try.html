@@ -29,12 +29,7 @@
         .job .d { font-size: 13.5px; color: var(--text-2); line-height: 1.45; }
         .job .m { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-top: 8px; letter-spacing: 0.03em; }
 
-        .jobs.own .job:not(.own-card) { display: none; }
-        .own-head { display: none; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
-        .jobs.own + .own-head, .own-head.show { display: flex; }
-        .own-head .t { font-weight: 600; font-size: 16px; }
-        .own-panel { display: none; }
-        .own-panel.show { display: block; }
+        .card[hidden] { display: none; }
         .own-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
         .drop { border: 1.5px dashed #c3c9d0; border-radius: 10px; padding: 18px 14px; text-align: center; cursor: pointer; background: #fff; transition: border-color 0.15s, background 0.15s; }
         .drop:hover, .drop.dragover, .drop:focus-visible { border-color: var(--accent); background: #f0f7f5; outline: none; }
@@ -42,8 +37,8 @@
         .drop .dt { font-size: 15px; }
         .drop .dh { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-top: 2px; }
         .drop .df { font-family: var(--mono); font-size: 12px; color: var(--accent-ink); margin-top: 6px; overflow-wrap: anywhere; }
-        .own-panel textarea { margin-top: 10px; min-height: 96px; }
-        .own-panel label.lab { display: block; font-family: var(--mono); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin: 14px 0 0; }
+        #step-own textarea { margin-top: 10px; min-height: 96px; }
+        #step-own label.lab { display: block; font-family: var(--mono); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin: 14px 0 0; }
         .own-actions { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 14px; }
         .own-log { margin-top: 12px; max-height: 200px; overflow: auto; background: #fff; border: 1px solid var(--figure-border); border-radius: 8px; padding: 10px 12px; font-family: var(--mono); font-size: 12px; line-height: 1.6; color: var(--text-2); }
         .own-log:empty { display: none; }
@@ -165,37 +160,35 @@
             <section class="card">
                 <h2><span class="n">02</span>Job</h2>
                 <div class="jobs" id="jobs" role="radiogroup" aria-label="Job"><p class="hint">Loading jobs…</p></div>
-                <div class="own-head" id="own-head">
-                    <span class="t">Your own job</span>
-                    <button type="button" class="link-btn" id="own-back">← Back to C2i's jobs</button>
-                </div>
-                <div class="own-panel" id="own-panel">
-                    <p class="hint">Give the agent a spreadsheet of the rows to research (people, colleges, programs…) and plain-English instructions. A setup agent reads both and drafts the job: which columns identify a row, which fields to fill, and where to start searching. Filled-in values in your CSV become an answer key the results are scored against.</p>
-                    <div class="own-grid">
-                        <div>
-                            <div class="drop" id="ins-drop" tabindex="0" role="button" aria-label="Upload instructions file">
-                                <div class="dt">Instructions</div><div class="dh">TXT or MD, or type below</div><div class="df" id="ins-file"></div>
-                            </div>
-                            <input type="file" id="ins-input" accept=".txt,.md">
-                            <textarea id="ins-text" placeholder="What should the agent collect, and from where?&#10;&#10;e.g. For each faculty member, find where they got their PhD and bachelor's degree, their rank and department. Prefer the college's own profile pages."></textarea>
+            </section>
+
+            <section class="card" id="step-own" hidden>
+                <h2><span class="n">03</span>Your job's files</h2>
+                <p class="hint">Give the agent a spreadsheet of the rows to research (people, colleges, programs…) and plain-English instructions. A setup agent reads both and drafts the job: which columns identify a row, which fields to fill, and where to start searching. Filled-in values in your CSV become an answer key the results are scored against.</p>
+                <div class="own-grid">
+                    <div>
+                        <div class="drop" id="ins-drop" tabindex="0" role="button" aria-label="Upload instructions file">
+                            <div class="dt">Instructions</div><div class="dh">TXT or MD, or type below</div><div class="df" id="ins-file"></div>
                         </div>
-                        <div>
-                            <div class="drop" id="csv-drop" tabindex="0" role="button" aria-label="Upload CSV file">
-                                <div class="dt">Spreadsheet (CSV)</div><div class="dh">one row per thing to research</div><div class="df" id="csv-file"></div>
-                            </div>
-                            <input type="file" id="csv-input" accept=".csv,text/csv">
-                            <textarea id="csv-text" spellcheck="false" placeholder="Or paste CSV here&#10;&#10;name,institution,phd,email&#10;Jane Doe,Example College,,&#10;"></textarea>
+                        <input type="file" id="ins-input" accept=".txt,.md">
+                        <textarea id="ins-text" placeholder="What should the agent collect, and from where?&#10;&#10;e.g. For each faculty member, find where they got their PhD and bachelor's degree, their rank and department. Prefer the college's own profile pages."></textarea>
+                    </div>
+                    <div>
+                        <div class="drop" id="csv-drop" tabindex="0" role="button" aria-label="Upload CSV file">
+                            <div class="dt">Spreadsheet (CSV)</div><div class="dh">one row per thing to research</div><div class="df" id="csv-file"></div>
                         </div>
+                        <input type="file" id="csv-input" accept=".csv,text/csv">
+                        <textarea id="csv-text" spellcheck="false" placeholder="Or paste CSV here&#10;&#10;name,institution,phd,email&#10;Jane Doe,Example College,,&#10;"></textarea>
                     </div>
-                    <label class="lab" for="extra-text">Anything else <span style="text-transform:none;letter-spacing:0">(optional)</span></label>
-                    <textarea id="extra-text" style="min-height:60px" placeholder="e.g. Only use .edu sites. Ignore LinkedIn."></textarea>
-                    <div class="own-actions">
-                        <button type="button" id="own-generate" disabled>Draft the job</button>
-                        <span class="run-status" id="own-status">Add instructions and a CSV. Uses the model picked in step 05.</span>
-                    </div>
-                    <div class="own-log" id="own-log"></div>
-                    <div class="own-done" id="own-done" hidden></div>
                 </div>
+                <label class="lab" for="extra-text">Anything else <span style="text-transform:none;letter-spacing:0">(optional)</span></label>
+                <textarea id="extra-text" style="min-height:60px" placeholder="e.g. Only use .edu sites. Ignore LinkedIn."></textarea>
+                <div class="own-actions">
+                    <button type="button" id="own-generate" disabled>Draft the job</button>
+                    <span class="run-status" id="own-status">Add instructions and a CSV. Uses the model chosen under Run.</span>
+                </div>
+                <div class="own-log" id="own-log"></div>
+                <div class="own-done" id="own-done" hidden></div>
             </section>
 
             <section class="card" id="step-rows">
@@ -324,16 +317,25 @@
             }
         }
 
+        // Step numbers follow the visible steps (the files step only shows for your own job).
+        function renumber() {
+            let n = 0;
+            document.querySelectorAll('.steps > .card').forEach(card => {
+                if (!card.hidden) card.querySelector('h2 .n').textContent = String(++n).padStart(2, '0');
+            });
+        }
+
         async function selectJob(name) {
             checkRadio(name);
             const own = name === 'custom';
-            $('jobs').classList.toggle('own', own);
-            $('own-head').classList.toggle('show', own);
-            $('own-panel').classList.toggle('show', own);
+            state.selecting = name;              // a slower answer for an earlier click is dropped
+            $('step-own').hidden = !own;
+            renumber();
             if (own) return openOwn();
             state.job = state.jobs.find(j => j.name === name);
             blockSteps(false);
             const d = await (await fetch(`/api/jobs/${encodeURIComponent(name)}`)).json();
+            if (state.selecting !== name) return;
             if (d.error) { addNotice(d.error, 'error'); return; }
             state.defaults = d;
             resetRows();
@@ -343,13 +345,14 @@
         async function openOwn() {
             state.job = OWN;
             const saved = AutoData.config.get();
-            if (!saved) { blockSteps(true, 'Draft your job in step 02 first.'); return; }
+            if (!saved) { blockSteps(true, "Draft your job in “Your job's files” first."); return; }
             await useOwnJob(saved, 'Using the job you drafted last time (kept in this browser). Draft a new one above to replace it.');
         }
 
         async function useOwnJob(config, message) {
             const d = await (await AutoData.api('/api/jobs/custom', { config })).json();
-            if (d.error) { blockSteps(true, 'Draft your job in step 02 first.'); addNotice(d.error, 'error'); return; }
+            if (state.selecting !== 'custom') return;
+            if (d.error) { blockSteps(true, "Draft your job in “Your job's files” first."); addNotice(d.error, 'error'); return; }
             blockSteps(false);
             state.defaults = d;
             resetRows();
@@ -360,8 +363,6 @@
                 <details><summary>See the job the agent drafted</summary><pre id="own-config"></pre></details>`;
             $('own-config').textContent = config;
         }
-
-        $('own-back').addEventListener('click', () => selectJob(state.jobs[0].name));
 
         // own job: files or pasted text, then the setup agent drafts the job
         function wireDrop(dropId, inputId, textId, fileId) {
@@ -389,7 +390,7 @@
             $('own-generate').disabled = !(ins && lines >= 2 && model) || state.drafting;
             if (state.drafting) return;
             $('own-status').textContent = !ins ? 'Add instructions.' : lines < 2 ? 'Add a CSV with a header row and at least one row.'
-                : !model ? 'Add a language model key in step 01.' : `${lines - 1} row${lines === 2 ? '' : 's'} · uses ${$('model-select').selectedOptions[0]?.text || 'the model in step 05'}.`;
+                : !model ? 'Add a language model key in step 01.' : `${lines - 1} row${lines === 2 ? '' : 's'} · uses ${$('model-select').selectedOptions[0]?.text || 'the model chosen under Run'}.`;
         }
         $('model-select').addEventListener('change', ownReady);
 
@@ -534,7 +535,7 @@
             $('start-btn').disabled = !ready;
             if (state.running) return;
             const hint = !$('model-select').value ? 'Add a language model key in step 01'
-                : !state.defaults ? (state.job === OWN ? 'Draft your job in step 02 first' : '')
+                : !state.defaults ? (state.job === OWN ? "Draft your job in “Your job's files” first" : '')
                 : !state.fields.some(f => f.on) ? 'Pick at least one field' : '';
             const status = $('run-status');
             if (hint) { status.textContent = hint; status.dataset.hint = '1'; }
