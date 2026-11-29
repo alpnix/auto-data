@@ -73,6 +73,7 @@ server log; the other jobs still load.
 | `seed_urls` | none | First pages to open, e.g. `"{admissions_url}"` |
 | `budget` | 3 rounds, 10 pages, 4 pages and 3 searches per round | `max_rounds`, `max_pages`, `pages_per_round`, `queries_per_round`, `chars_per_round`, `max_output_tokens`, `max_cost_usd` |
 | `checks` | none | Built-in code checks, by name (see below) |
+| `web` | `true` | `false` keeps the job off the web app (its job list and runs); `python -m agents.run` and the benchmark can still run it. `agents.run --list` marks it "command line only" |
 
 Column headers are matched ignoring case, spaces and punctuation, so `Bachelor's` matches the field key `bachelors`.
 

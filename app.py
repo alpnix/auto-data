@@ -196,6 +196,8 @@ def build_task(body):
         spec = job_from_config(parse_config_source(str(body["config"])), name="custom")
         task = job_from_spec(spec, rows=rows, fields=fields)
     else:
+        if name not in {j["name"] for j in list_jobs()}:    # jobs with "web": false are CLI-only
+            raise ValueError(f"Unknown job: {name}")
         task = load_job(name, rows=rows, fields=fields)
     notices, cap = [], max_rows(task.name)
     if len(task.entities) > cap:
