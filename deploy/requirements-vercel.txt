@@ -1,5 +1,4 @@
 # Dependencies of the hosted demo only (scripts/deploy_vercel.sh installs this as requirements.txt).
-# No openpyxl: the college audit reads its exported fields.json / colleges.csv, never the workbook.
 # No boto3: hosted Bedrock goes through its OpenAI-compatible endpoint with a Bedrock API key.
 flask>=3.0.0
 python-dotenv>=1.0.0
@@ -8,3 +7,4 @@ beautifulsoup4>=4.12.0
 lxml>=5.0.0
 anthropic>=2.0.0
 openai>=2.0.0
+openpyxl>=3.1.0              # jobs may keep their rows or answer key in an .xlsx file
