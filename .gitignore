@@ -10,8 +10,6 @@ venv/
 # Run artifacts
 results/
 *.db
-data/vectordb/
-data/vectordb-server.log
 
 
 # Editors / OS
