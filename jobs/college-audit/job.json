@@ -1,7 +1,7 @@
 {
   "order": 2,
-  "title": "College access audit",
-  "summary": "Codes how selective colleges present access and affordability (racial language, targeted outreach, fly-in programs, affordability promises, no-loan and need-blind policies) against C2i's codebook, with a word-for-word quote behind each finding.",
+  "title": "College audit",
+  "summary": "C2i's 36 questions on each college's affordability, outreach and admissions.",
   "kind": "audit",
   "row_label": "college",
   "instructions": [
