@@ -12,8 +12,8 @@ only in the explanation and the footer ("Built for C2i, Davidson College"). The 
 
 ## Run locally
 
-- Use the venv: `.venv/bin/pip install -r requirements.txt` (Python 3.12). The system `python3` has no dependencies installed.
-- `requirements.lock.txt` pins the exact tested versions for anyone replicating the results. When `requirements.txt` changes, regenerate it from a fresh venv (`pip install -r requirements.txt && pip freeze`) and re-run the tests.
+- Use the venv: `.venv/bin/pip install -r requirements.txt`, or `uv venv --python 3.12 && uv pip install -r requirements.txt`. The system `python3` has no dependencies installed.
+- `requirements.txt` is the only dependency file. Every version is pinned (direct dependencies first, then what they pull in), and the hosted deploy installs the same file. To change a version, edit its line, install into a fresh venv and re-run the tests.
 - Put keys in `.env` (see `.env.example`). The user edits `.env` themselves. Never print, echo or commit key values. Add placeholders and name the keys only.
 - Start the app: `.venv/bin/python app.py` → http://localhost:8080, with pages `/` (overview) and `/try` (keys, pick or draft a job, edit rows and fields, run with live progress). `/run`, `/setup` and `/research` redirect to `/try`.
   - Flask caches templates outside debug mode. Restart after template or CSS edits. To free the port: `lsof -tiTCP:8080 -sTCP:LISTEN | xargs kill`.
@@ -28,7 +28,7 @@ only in the explanation and the footer ("Built for C2i, Davidson College"). The 
 
 ## Hosted demo (Vercel, bring your own key)
 
-- Deploy: `scripts/deploy_vercel.sh` builds an allow-listed staging dir (it copies `jobs/` whole) with `deploy/requirements-vercel.txt` and `deploy/vercel.json`, then runs `vercel deploy --prod`. `STAGE_ONLY=1` builds the staging dir and prints its path without deploying. Test that bundle with only the slim requirements before a deploy. The project is not Git-connected, so pushing does not redeploy. Set `VERCEL_SCOPE` only for the first link.
+- Deploy: `scripts/deploy_vercel.sh` builds an allow-listed staging dir (it copies `jobs/` whole) with `requirements.txt` and `deploy/vercel.json`, then runs `vercel deploy --prod`. `STAGE_ONLY=1` builds the staging dir and prints its path without deploying. Test that bundle in a fresh venv built from `requirements.txt` before a deploy. The project is not Git-connected, so pushing does not redeploy. Set `VERCEL_SCOPE` only for the first link.
 - Hosted mode means `VERCEL=1`, or `AUTO_DATA_HOSTED=1` to test it locally. Rules in hosted mode:
   - Visitor keys come only from the `X-Auto-Data-Keys` header. Server env and AWS credentials are never used.
   - "Your own job" configs are parsed with `ast` (`parse_config_source`) and are never executed. Jobs from a request are data only: they can't name checks or read server files.
@@ -57,7 +57,7 @@ only in the explanation and the footer ("Built for C2i, Davidson College"). The 
   - Never merge to `main` or push without asking.
   - Several sessions may edit this repo at the same time. Check `git status` and `git log` before committing, and message the other session before touching a branch it works on.
   - Before deleting a merged branch, `git fetch` and confirm its local and remote tips are in `main`: another session may have pushed after the merge.
-- Never commit `.env` or `results/`. Never commit a `pip freeze` of the working venv: it picks up leftovers; build the lock file from a fresh venv.
+- Never commit `.env` or `results/`. Never paste a `pip freeze` of the working venv into `requirements.txt`: it picks up leftovers. Pin from a fresh venv.
 - UI:
   - Shared theme tokens are in `:root` of `static/css/auto-data.css`. Shared JS is `window.AutoData` (`static/js/auto-data.js`), loaded without `defer`.
   - Every scraped or LLM value put into `innerHTML` goes through `AutoData.esc()`. Links are built only through `AutoData.safeUrl()`.

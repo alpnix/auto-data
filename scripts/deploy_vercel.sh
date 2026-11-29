@@ -6,9 +6,8 @@
 #   VERCEL_SCOPE=<team> scripts/deploy_vercel.sh   # first deploy, if your account has several teams
 #   STAGE_ONLY=1 scripts/deploy_vercel.sh            # build the deploy copy, print its path, don't deploy
 #
-# Vercel only reads requirements.txt, and the repo's one pulls in boto3 for local runs. So this
-# builds a clean copy in a temp dir with an allow-list of files (never .env or results/), swaps
-# in deploy/requirements-vercel.txt, serves static/ from public/, and deploys that. No
+# Builds a clean copy in a temp dir with an allow-list of files (never .env or results/), with
+# the repo's pinned requirements.txt, serves static/ from public/, and deploys that. No
 # server-side API keys are set: visitors bring their own.
 # Needs the Vercel CLI, logged in (`vercel login`).
 set -euo pipefail
@@ -33,7 +32,7 @@ copy jobs                            # every job folder, with its instructions a
 copy templates
 copy static
 cp -R "$STAGE/static" "$STAGE/public/static"   # served by Vercel's CDN
-cp "$ROOT/deploy/requirements-vercel.txt" "$STAGE/requirements.txt"
+cp "$ROOT/requirements.txt" "$STAGE/requirements.txt"   # one pinned dependency file for every install
 cp "$ROOT/deploy/vercel.json" "$STAGE/vercel.json"
 echo "3.12" > "$STAGE/.python-version"
 

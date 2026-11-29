@@ -1,9 +1,52 @@
-flask>=3.0.0                 # web server + SSE
-anthropic>=2.0.0             # Claude (direct API)
-openai>=2.0.0                # OpenAI-compatible client (DeepSeek, OpenAI)
-python-dotenv>=1.0.0         # load API keys from .env
-requests>=2.31.0             # search APIs + page fetching
-beautifulsoup4>=4.12.0       # HTML -> text
-lxml>=5.0.0                  # fast HTML parser for BeautifulSoup
-boto3>=1.35.0                # Amazon Bedrock (Converse API)
-openpyxl>=3.1.0              # college-audit workbook: export the job, write the coded copy
+# Python dependencies, every version pinned: this one file is what replicating the results needs.
+# Works with pip or uv (Python 3.12):
+#   uv venv --python 3.12 && uv pip install -r requirements.txt
+#   python3.12 -m venv .venv && .venv/bin/pip install -r requirements.txt
+# The hosted demo installs this same file (scripts/deploy_vercel.sh); it never uses boto3 there.
+# To change a version: edit its line, install into a fresh venv (uv checks the set is consistent),
+# and re-run the tests (python -m unittest discover -s tests).
+
+# What the code imports
+anthropic==2.14.0       # Claude (direct API)
+beautifulsoup4==4.15.0  # HTML -> text
+boto3==1.44.13          # Amazon Bedrock (Converse API)
+flask==3.1.3            # web server + SSE
+lxml==6.2.0             # fast HTML parser for BeautifulSoup
+openai==3.60.0          # OpenAI-compatible client (DeepSeek, OpenAI)
+openpyxl==3.1.5         # .xlsx job datasets; the college-audit workbook export and coded copy
+python-dotenv==1.2.4    # load API keys from .env
+requests==2.34.2        # search APIs + page fetching
+
+# Pulled in by the packages above
+annotated-types==0.8.0
+anyio==4.16.0
+blinker==1.9.0
+botocore==1.44.13
+certifi==2026.11.20
+charset-normalizer==3.5.3
+click==8.5.1
+docstring-parser==0.18.0
+et-xmlfile==2.0.0
+h11==0.16.0 ; sys_platform != 'emscripten'
+httpcore2==2.16.2 ; sys_platform != 'emscripten'
+httpx2==2.16.2
+httpx2-jsfetch==1.0 ; sys_platform == 'emscripten'
+idna==3.20
+itsdangerous==2.2.0
+jinja2==3.1.6
+jiter==0.19.0
+jmespath==1.1.0
+markupsafe==3.0.4
+opentelemetry-api==1.45.2
+pydantic==2.14.4
+pydantic-core==2.50.5
+python-dateutil==2.9.0.post0
+s3transfer==0.19.3
+six==1.17.0
+sniffio==1.3.1
+soupsieve==4.1.3
+truststore==0.10.5 ; sys_platform != 'emscripten'
+typing-extensions==4.16.0
+typing-inspection==0.4.5
+urllib3==2.8.0
+werkzeug==3.1.9
