@@ -214,7 +214,7 @@ def _score(task, entity_id, answers):
     if not truth:
         return None
     fields = [{"key": f.key, "label": f.label} for f in task.fields]
-    return evaluator.evaluate_entity(entity_id, answers, truth, fields)
+    return evaluator.evaluate_entity(entity_id, answers, truth, fields, unordered=task.unordered)
 
 
 def _accuracy(evaluations):

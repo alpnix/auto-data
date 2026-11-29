@@ -6,6 +6,7 @@ jobs/faculty, --task audit runs jobs/college-audit.
   python -m agents.bench --task both                                                     # default 6 models
   python -m agents.bench --task audit --ids C001 --models claude-haiku-5-5,deepseek.v3.2
   python -m agents.bench --task both --publish        # also write static/benchmark/latest.json for /benchmark
+  python -m agents.bench --rescore results/benchmark/<run>   # re-score a saved run with today's scoring
 
 Research is scored against the faculty job's answer key (exact match + token F1, the same
 Evaluator the web app uses). The audit has no human answer key yet, so it is compared on cost,
@@ -62,10 +63,11 @@ def score(task, result) -> dict:
     if task.name == "research":
         fields = [{"key": f.key, "label": f.label} for f in task.fields]
         ev = Evaluator().evaluate_entity(result["entity_id"], result["answers"],
-                                         task.reference.get(result["entity_id"]), fields)
+                                         task.reference.get(result["entity_id"]), fields, unordered=task.unordered)
         return {"summary": ev["summary"],
                 "fields": {k: {"extracted": r["extracted"], "truth": r["ground_truth"], "symbol": r["symbol"],
-                               "exact": r.get("exact_match"), "f1": r.get("f1_score")}
+                               "exact": r.get("exact_match"), "f1": r.get("f1_score"),
+                               **({"paired_with": r["paired_with"]} if "paired_with" in r else {})}
                            for k, r in ev["fields"].items()}}
     checks, row = result.get("checks", {}), result.get("row", {})
     coded = [f.key for f in task.fields if f.allowed]
@@ -141,6 +143,42 @@ def leaderboard(summaries: list, meta: dict) -> str:
     return "\n".join(out) + "\n"
 
 
+def write_outputs(out: Path, meta: dict, summaries: list):
+    (out / "summary.json").write_text(json.dumps({"meta": meta, "summaries": summaries}, indent=2, default=str))
+    with open(out / "summary.csv", "w", newline="") as f:
+        cols = sorted({k for s in summaries for k in s})
+        w = csv.DictWriter(f, fieldnames=cols)
+        w.writeheader()
+        for s in summaries:
+            w.writerow({k: json.dumps(v) if isinstance(v, dict) else v for k, v in s.items()})
+    board = leaderboard(summaries, meta)
+    (out / "leaderboard.md").write_text(board)
+    print("\n" + board)
+
+
+def rescore(folder: Path):
+    """Re-score every saved entity of a run with the current answer keys and scoring rules.
+    The answers are not touched; the first rescore keeps the old summary as summary.prev.json."""
+    meta = json.loads((folder / "summary.json").read_text())["meta"]
+    if not (folder / "summary.prev.json").exists():
+        (folder / "summary.prev.json").write_text((folder / "summary.json").read_text())
+    summaries = []
+    for task_dir in sorted(p for p in (folder / "runs").iterdir() if p.is_dir()):
+        task = load_job(JOBS[task_dir.name])
+        for model_dir in sorted(p for p in task_dir.iterdir() if p.is_dir()):
+            results = []
+            for path in sorted(model_dir.glob("*.json")):
+                r = json.loads(path.read_text())
+                if "error" not in r:
+                    r["score"] = score(task, r)
+                    path.write_text(json.dumps(r, indent=2, ensure_ascii=False, default=str))
+                results.append(r)
+            model = next((r["model"] for r in results if r.get("model")), model_dir.name)
+            summaries.append(summarize(task.name, model, results))
+    meta["rescored"] = datetime.now().strftime("%Y-%m-%d %H:%M")
+    write_outputs(folder, meta, summaries)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--task", choices=["research", "audit", "both"], default="both")
@@ -154,7 +192,11 @@ def main():
     ap.add_argument("--publish", action="store_true", help=f"also write {SNAPSHOT.relative_to(ROOT)} for the /benchmark page")
     ap.add_argument("--confident", type=float, default=harness_loop.CONFIDENT,
                     help="stop once every required field is at least this confident (default %(default)s)")
+    ap.add_argument("--rescore", type=Path, metavar="RUN_DIR",
+                    help="re-score a saved run (results/benchmark/<run>) with today's answer keys and scoring; no model calls")
     args = ap.parse_args()
+    if args.rescore:
+        return rescore(args.rescore)
     harness_loop.CONFIDENT = args.confident
 
     models = [m.strip() for m in args.models.split(",") if m.strip()]
@@ -208,16 +250,7 @@ def main():
             summaries.append(summarize(task.name, model, results))
             all_results[(task.name, model)] = results
 
-    (out / "summary.json").write_text(json.dumps({"meta": meta, "summaries": summaries}, indent=2, default=str))
-    with open(out / "summary.csv", "w", newline="") as f:
-        cols = sorted({k for s in summaries for k in s})
-        w = csv.DictWriter(f, fieldnames=cols)
-        w.writeheader()
-        for s in summaries:
-            w.writerow({k: json.dumps(v) if isinstance(v, dict) else v for k, v in s.items()})
-    board = leaderboard(summaries, meta)
-    (out / "leaderboard.md").write_text(board)
-    print("\n" + board)
+    write_outputs(out, meta, summaries)
 
     if args.publish:
         per_field = {}
