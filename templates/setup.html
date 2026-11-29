@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Setup · auto-data</title>
+    <title>Own job · auto-data</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&family=Source+Sans+3:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
@@ -115,18 +115,17 @@
             <a class="brand" href="/"><b>auto</b>-data<span class="sep">/</span><span class="org">C2i, Davidson</span></a>
             <ul class="nav-links">
                 <li><a href="/">overview</a></li>
-                <li><a href="/setup" class="active">setup</a></li>
-                <li><a href="/research">research</a></li>
-                <li><a href="/vectordb">vector<span class="hide-sm"> store</span></a></li>
+                <li><a href="/run">run</a></li>
+                <li><a href="/setup" class="active">own job</a></li>
             </ul>
         </div>
     </nav>
 
     <div class="page">
         <header class="page-head">
-            <div class="kicker">Research agent · step 1 of 3</div>
-            <h1>Pipeline setup</h1>
-            <p class="subtitle">Add your API keys, then give the setup agent your research instructions and a dataset CSV. It writes the search plan, extraction fields and prompts into {% if hosted %}a pipeline config that is kept in your browser{% else %}<code>config/pipeline_config.py</code>{% endif %} for you to review before saving.</p>
+            <div class="kicker">Data agent · your own job</div>
+            <h1>Make your own job</h1>
+            <p class="subtitle">The built-in jobs (faculty research, college audit) are on the <a href="/run">Run page</a>. For anything else, give the setup agent your research instructions and a dataset CSV: it drafts the rows, the fields to collect and the starting searches as a job {% if hosted %}kept in your browser{% else %}saved to <code>config/pipeline_config.py</code>{% endif %}. Review it, save it, then run it as <i>Your job</i>.</p>
         </header>
 
         <div class="setup-grid">
@@ -219,16 +218,16 @@ Example:
 
             <!-- Config Preview -->
             <div class="pane config-preview" id="config-preview">
-                <div class="pane-head"><span class="dot" style="background:var(--accent)"></span>config/pipeline_config.py · generated</div>
+                <div class="pane-head"><span class="dot" style="background:var(--accent)"></span>your job · generated</div>
                 <pre class="config-code" id="config-code"></pre>
             </div>
 
             <!-- Success Banner -->
             <div class="success-banner" id="success-banner">
-                <h3>Configuration applied</h3>
-                {% if hosted %}<p>Saved in this browser. The research dashboard will run it with your keys.</p>
-                {% else %}<p><code>config/pipeline_config.py</code> has been updated with your new dataset configuration.</p>{% endif %}
-                <p><a href="/research">Go to the research dashboard →</a></p>
+                <h3>Job saved</h3>
+                {% if hosted %}<p>Saved in this browser. It is now on the Run page as <i>Your job</i>.</p>
+                {% else %}<p>Saved to <code>config/pipeline_config.py</code>. It is now on the Run page as <i>Your job</i>.</p>{% endif %}
+                <p><a href="/run?job=custom">Run it →</a></p>
             </div>
         </div>
     </div>

@@ -5,7 +5,7 @@ The agent (agents/harness/loop.py) is always the same. A job tells it which rows
 which fields to fill, the instructions it works under, where each row's research starts, the
 budget, and (optionally) an answer key and extra checks. Built-in jobs live in jobs/<name>/:
 
-  job.json        title, summary, kind, rows, fields, seed searches/URLs, budget, answer key, checks
+  job.json        title, summary, kind, order, rows, fields, seed searches/URLs, budget, answer key, checks
   instructions*   the Markdown files listed in job.json, joined in order (the system prompt)
   context/*.md    optional reference material appended to the instructions (README.md is skipped);
                   drop files in here to make the agent better at this job without touching code
@@ -109,7 +109,9 @@ def _read_rows(path: Path, rows_spec: Dict, answer_key: Optional[Dict]):
 
 def list_jobs() -> List[Dict]:
     out = []
-    for path in sorted(JOBS_DIR.glob("*/job.json")):
+    paths = sorted(JOBS_DIR.glob("*/job.json"))
+    order = {p: json.loads(p.read_text()).get("order", 99) for p in paths}
+    for path in sorted(paths, key=lambda p: (order[p], p.parent.name)):
         spec = _read_spec(path.parent.name)
         out.append({"name": spec["name"], "title": spec.get("title", spec["name"]),
                     "summary": spec.get("summary", ""), "kind": spec.get("kind", spec["name"]),

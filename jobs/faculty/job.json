@@ -1,4 +1,5 @@
 {
+  "order": 1,
   "title": "Faculty research",
   "summary": "Education, rank, departments and contact details for faculty members, checked against C2i's Amherst College dataset.",
   "kind": "research",
