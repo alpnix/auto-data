@@ -1,0 +1,128 @@
+{
+  "order": 3,
+  "web": false,
+  "title": "College honor codes",
+  "summary": "Whether a college has an honor code and an honor council, who takes part in hearings, the standard of evidence and whether expulsion is possible, checked against C2i's hand-collected dataset of 476 colleges.",
+  "kind": "honor-codes",
+  "row_label": "college",
+  "instructions": [
+    "instructions.md"
+  ],
+  "rows": {
+    "file": "honor_codes.csv",
+    "columns": {
+      "institution_id": "institution_id",
+      "institution": "institution",
+      "state": "state"
+    },
+    "id": "institution_id"
+  },
+  "fields": [
+    {
+      "key": "honor_code",
+      "label": "Honor code",
+      "description": "Does the college have its own named honor code or academic integrity code/policy that applies to students across the institution?",
+      "allowed": ["Yes", "No"]
+    },
+    {
+      "key": "honor_code_name",
+      "label": "Honor code name",
+      "description": "The name of that code or policy, as the college writes it; \"Not available\" if there is none",
+      "example": "The Honor Code",
+      "required": false
+    },
+    {
+      "key": "year_adopted",
+      "label": "Year adopted",
+      "description": "The year the honor code was first adopted, as a four-digit year; \"Not available\" if no source states it",
+      "example": "1912"
+    },
+    {
+      "key": "honor_council",
+      "label": "Honor council",
+      "description": "Is there a standing body that hears academic integrity cases: an honor council, board, court, committee or panel (student, faculty or mixed)?",
+      "allowed": ["Yes", "No"]
+    },
+    {
+      "key": "council_name",
+      "label": "Council name",
+      "description": "What the college calls that body; \"Not available\" if there is none",
+      "example": "Honor Council",
+      "required": false
+    },
+    {
+      "key": "students_involved",
+      "label": "Students involved",
+      "description": "Do students sit on or take part in deciding academic integrity cases (beyond the accused student)?",
+      "allowed": ["Yes", "No"]
+    },
+    {
+      "key": "faculty_involved",
+      "label": "Faculty involved",
+      "description": "Do faculty members take part in the proceedings (reporting, hearing or deciding)?",
+      "allowed": ["Yes", "No"]
+    },
+    {
+      "key": "staff_involved",
+      "label": "Staff involved",
+      "description": "Do administrators or staff (deans, conduct or integrity officers) take part in the proceedings?",
+      "allowed": ["Yes", "No"]
+    },
+    {
+      "key": "standard_of_evidence",
+      "label": "Standard of evidence",
+      "description": "The standard used to find a student responsible for a violation",
+      "allowed": ["Preponderance of the evidence", "Clear and convincing evidence", "Beyond a reasonable doubt", "Not stated"]
+    },
+    {
+      "key": "expulsion_possible",
+      "label": "Expulsion possible",
+      "description": "Can an academic integrity violation lead to expulsion or permanent dismissal from the institution?",
+      "allowed": ["Yes", "No"]
+    },
+    {
+      "key": "most_severe_sanction",
+      "label": "Most severe sanction",
+      "description": "The most severe sanction the policy allows, in a few words",
+      "example": "Expulsion",
+      "required": false
+    },
+    {
+      "key": "bypass_processes",
+      "label": "Bypass processes",
+      "description": "Any process that can resolve a case without the honor council, such as an instructor-student agreement or mediation, in one sentence; \"None\" if the policy offers none",
+      "required": false
+    },
+    {
+      "key": "source_url",
+      "label": "Source URL",
+      "description": "The official page the answers are mostly taken from",
+      "required": false
+    }
+  ],
+  "answer_key": {
+    "columns": {
+      "honor_code": "honor_code",
+      "year_adopted": "year_adopted",
+      "honor_council": "honor_council",
+      "students_involved": "students_involved",
+      "faculty_involved": "faculty_involved",
+      "staff_involved": "staff_involved",
+      "standard_of_evidence": "standard_of_evidence",
+      "expulsion_possible": "expulsion_possible"
+    }
+  },
+  "seed_queries": [
+    "{institution} honor code",
+    "{institution} academic integrity policy hearing board",
+    "{institution} academic dishonesty sanctions standard of evidence"
+  ],
+  "budget": {
+    "max_rounds": 4,
+    "max_pages": 12,
+    "pages_per_round": 4,
+    "queries_per_round": 3,
+    "chars_per_round": 40000,
+    "max_output_tokens": 3000
+  }
+}
