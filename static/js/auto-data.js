@@ -18,7 +18,7 @@
     // What a run needs, and the providers that can supply it. Each provider lists its fields as
     // [key name (must be in core/llm.py KEY_NAMES), label, placeholder, visible?].
     const NEEDS = [
-        { id: 'llm', title: 'Language model', hint: 'Writes the config and extracts the data. One provider is enough.',
+        { id: 'llm', title: 'Language model', hint: 'One provider is enough.',
           providers: [
             { id: 'anthropic', label: 'Anthropic (Claude)', get: 'https://console.anthropic.com/settings/keys',
               fields: [['ANTHROPIC_API_KEY', 'Anthropic API key', 'sk-ant-…']] },
@@ -30,9 +30,9 @@
               fields: [['AWS_BEARER_TOKEN_BEDROCK', 'Bedrock API key', 'Bedrock API key'],
                        ['AWS_REGION', 'Region', 'us-east-1', true]] },
           ] },
-        { id: 'search', title: 'Web search', hint: 'Finds the pages the agent reads during research runs.',
+        { id: 'search', title: 'Web search', hint: '',
           providers: [
-            { id: 'serper', label: 'Serper (Google results)', get: 'https://serper.dev/api-key',
+            { id: 'serper', label: 'Serper', get: 'https://serper.dev/api-key',
               fields: [['SERPER_API_KEY', 'Serper API key', 'serper.dev key']] },
             { id: 'google', label: 'Google Custom Search', get: 'https://developers.google.com/custom-search/v1/introduction',
               fields: [['GOOGLE_CUSTOM_SEARCH_KEY', 'Google API key', 'API key'],
@@ -152,18 +152,18 @@
        Switching provider keeps the other provider's saved key, so several can be stored. */
     function keysPanel(root) {
         if (!root) return;
+        root.classList.add('keys-panel');
         const saved = () => keys.get();
         const hasKey = (p) => !!saved()[p.fields[0][0]];
         const note = flags.hosted
-            ? 'This hosted demo uses <b>only</b> the keys you enter here.'
-            : 'Running locally: leave these blank to use the keys in your <code>.env</code>.';
+            ? 'The online demo uses only these keys.'
+            : 'Leave blank to use the keys in <code>.env</code>.';
         root.innerHTML = `
-            <p class="keys-note">${note} Keys stay in this browser and are sent only with your own
-                requests; the server uses them for that request and never saves them. Prefer keys with
-                low spending limits.</p>
+            <p class="keys-note">${note} Keys stay in your browser, and the server uses them only for your
+                own requests and does not save them.</p>
             ${NEEDS.map(n => `
                 <div class="key-need" data-need="${n.id}">
-                    <div class="key-need-head"><span class="key-need-title">${n.title}</span><span class="key-need-hint">${n.hint}</span></div>
+                    <div class="key-need-head"><span class="key-need-title">${n.title}</span>${n.hint ? `<span class="key-need-hint">${n.hint}</span>` : ''}</div>
                     <div class="key-need-row">
                         <select aria-label="${n.title} provider">
                             ${n.providers.map(p => `<option value="${p.id}">${p.label}</option>`).join('')}
@@ -180,7 +180,7 @@
         const refreshSaved = () => {
             const names = NEEDS.flatMap(n => n.providers.filter(hasKey).map(p => p.label.replace(/ \(.*\)$/, '')));
             savedLabel.textContent = names.length ? `Saved in this browser: ${names.join(', ')}`
-                : (flags.hosted ? 'No keys saved yet' : 'No keys saved: using .env');
+                : (flags.hosted ? 'No keys saved yet' : 'No keys saved, using .env');
             root.querySelectorAll('.key-need select').forEach(sel => {
                 const need = NEEDS.find(n => n.id === sel.closest('.key-need').dataset.need);
                 [...sel.options].forEach((o, i) => {
@@ -236,11 +236,10 @@
         if (!flags.hosted || document.body.dataset.hostedBar === 'off') return;
         const bar = document.createElement('div');
         bar.className = 'hosted-bar';
-        bar.innerHTML = `<div class="inner">Hosted demo: bring your own API keys
-            (<a href="/try#keys">add them here</a>), and runs are limited to ${flags.maxEntities} rows
-            (1 college for the audit). For bigger runs,
-            <a href="${REPO}#readme" target="_blank" rel="noopener">run it from GitHub</a>.</div>`;
-        const nav = document.querySelector('.site-nav');
+        bar.innerHTML = `<div class="in">Online demo with your own <a href="/try#keys">API keys</a>, up to
+            ${flags.maxEntities} rows per run. For larger runs, use the
+            <a href="${REPO}#readme" target="_blank" rel="noopener">code on GitHub</a>.</div>`;
+        const nav = document.querySelector('.nav');
         if (nav) nav.after(bar);
     }
 

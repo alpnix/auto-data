@@ -59,10 +59,13 @@ only in the explanation and the footer ("Built for C2i, Davidson College"). The 
   - Before deleting a merged branch, `git fetch` and confirm its local and remote tips are in `main`: another session may have pushed after the merge.
 - Never commit `.env` or `results/`. Never paste a `pip freeze` of the working venv into `requirements.txt`: it picks up leftovers. Pin from a fresh venv.
 - UI:
-  - Shared theme tokens are in `:root` of `static/css/auto-data.css`. Shared JS is `window.AutoData` (`static/js/auto-data.js`), loaded without `defer`.
+  - `static/css/auto-data.css` styles the Try page only (same Glacier palette, top bar and 720 px column as the overview). Shared JS is `window.AutoData` (`static/js/auto-data.js`), loaded without `defer`.
+  - User-facing words on both pages: "study" (a job), "columns to fill" (fields), "hand-collected answers" (answer key), "Your own spreadsheet" (the custom job). No " · " separators, no mono uppercase labels, no colons except before a list.
   - Every scraped or LLM value put into `innerHTML` goes through `AutoData.esc()`. Links are built only through `AutoData.safeUrl()`.
   - Load assets with `url_for('static', ...)`.
-  - The overview page renders the latest published benchmark (`static/benchmark/latest.json`); `docs/research-log.md` keeps every dated run.
+  - The overview page (the blog post) renders the latest published benchmark (`static/benchmark/latest.json`); `docs/research-log.md` keeps every dated run.
+  - The overview has its own styles in `templates/overview.html` (Glacier: #0A1620, #2F7F8C, #E6F0F1 on white; sizes after Distill and LessWrong) and does not load `auto-data.css`. No text under 13 px.
+  - The README shows the overview's two figures from `docs/img/`. After a new `--publish`, rebuild them with `python scripts/readme_figures.py` (needs Playwright and the app running).
 - Prices in `core/llm.py` cite their source and date. Bedrock Claude prices are marked as inferred.
 - Ask before spending money (large runs, benchmarks) and before public changes (deploys, Vercel project names, repo renames).
 
