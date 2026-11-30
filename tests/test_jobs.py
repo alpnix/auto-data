@@ -161,6 +161,26 @@ class DropInJobs(unittest.TestCase):
         self.assertEqual([j["name"] for j in listed], ["museums"])
 
 
+class CommandLineOnly(unittest.TestCase):
+    def test_honor_codes_loads_with_an_answer_key(self):
+        task = load_job("honor-codes", limit=5)
+        self.assertEqual(len(task.entities), 5)
+        self.assertTrue(all(task.reference.get(task.entity_id(e)) for e in task.entities))
+        self.assertIn("expulsion_possible", {f.key for f in task.fields})
+
+    def test_web_false_jobs_stay_off_the_web_app(self):
+        self.assertNotIn("honor-codes", {j["name"] for j in list_jobs()})
+        self.assertIn("honor-codes", {j["name"] for j in list_jobs(include_cli_only=True)})
+        import app
+        self.assertEqual(app.app.test_client().get("/api/jobs/honor-codes").status_code, 404)
+        with self.assertRaises(ValueError):
+            app.build_task({"job": "honor-codes", "rows": [{"institution": "Davidson College"}]})
+
+    def test_no_personal_data_in_the_dataset(self):
+        text = (jobs.JOBS_DIR / "honor-codes" / "honor_codes.csv").read_text(encoding="utf-8")
+        self.assertNotRegex(text, r"[\w.+-]+@[\w-]+\.(edu|com|org)")
+
+
 class Untrusted(unittest.TestCase):
     def test_a_request_cannot_attach_checks(self):
         spec = {"name": "x", "fields": [{"key": "a"}], "rows_data": [{"name": "n"}], "checks": "college_audit"}

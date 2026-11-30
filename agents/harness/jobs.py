@@ -227,8 +227,9 @@ def _answer_key(base: Path, answer_key, table: List[Dict], rows_spec: Dict, fiel
     return truth
 
 
-def list_jobs() -> List[Dict]:
-    """Every loadable job, in "order". A folder that fails to load is skipped with a warning."""
+def list_jobs(include_cli_only: bool = False) -> List[Dict]:
+    """Every loadable job, in "order". A folder that fails to load is skipped with a warning.
+    Jobs with "web": false (command line and benchmark only) are left out unless include_cli_only."""
     specs = []
     for path in sorted(JOBS_DIR.glob("*/job.json")):
         try:
@@ -237,6 +238,8 @@ def list_jobs() -> List[Dict]:
             print(f"[WARN] skipping jobs/{path.parent.name}: {e}", file=sys.stderr)
     out = []
     for spec in sorted(specs, key=lambda s: (s.get("order", 99), s["name"])):
+        if spec.get("web", True) is False and not include_cli_only:
+            continue
         out.append({"name": spec["name"], "title": spec.get("title", spec["name"]),
                     "summary": spec.get("summary", ""), "kind": spec.get("kind", spec["name"]),
                     "row_label": spec.get("row_label", "row"),

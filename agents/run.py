@@ -50,9 +50,11 @@ def main():
     args = ap.parse_args()
 
     if args.list or not args.job:
-        for j in list_jobs():
+        on_web = {j["name"] for j in list_jobs()}
+        for j in list_jobs(include_cli_only=True):
             print(f"{j['name']:<16} {j['rows']:>4} {j['row_label']}s  {j['title']}"
-                  f"{' · answer key' if j['has_answer_key'] else ''}{' · evidence checks' if j['checks'] else ''}")
+                  f"{' · answer key' if j['has_answer_key'] else ''}{' · evidence checks' if j['checks'] else ''}"
+                  f"{'' if j['name'] in on_web else ' · command line only'}")
         return
     if args.model not in MODEL_CONFIGS:
         sys.exit(f"Unknown model {args.model!r}. Add it to MODEL_CONFIGS in core/llm.py.")

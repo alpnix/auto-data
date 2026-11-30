@@ -156,3 +156,40 @@ The research job used to run a fixed retrieval (RAG) pipeline: search, scrape, s
 - **It holds at a larger sample:** on 20 faculty the agent scored 84% (148/177) with Haiku (six-model comparison above).
 - **Why retrieval didn't help:** the pipeline stored each page as one chunk of at most 5,000 characters, so retrieval picked which pages the model saw, not which passages. Re-fetching every page the agents opened showed that only ~1% of wrong research answers could be blamed on page truncation, so there was little for retrieval to fix.
 - **Caveats:** one run each, four days apart (search results change between runs), and 27 fields. In the pilot, re-running one professor changed 2 of 9 answers, so a 6-field gap is larger than that noise but isn't a formal test.
+
+## 2026-11-29 · New job: college honor codes (10-college pilot)
+
+- **Data:** C2i's "HC Data Collection" form, with answers on 476 colleges' honor systems; 77 were checked in QA.
+- **Job:** `jobs/honor-codes/`, built by `scripts/honor_codes_from_xlsx.py`. Personal data (emails, reviewer names) was removed. It is command-line only (`"web": false`); nothing on the site changed.
+- **Answer key:** 8 fields coded conservatively from the free-text answers. Cells are left blank, and not scored, when an answer is ambiguous.
+- **Pilot:** 10 QA-checked colleges, chosen at random, with Haiku 5.5 and Sonnet 5.5. Cost $0.98 in total.
+
+| Model | Correct | Wrong | Blank | Cost / college | Time / college | Rounds | Failed page downloads / college |
+|---|---|---|---|---|---|---|---|
+| Claude Sonnet 5.5 | 48 of 66 | 13 | 5 | $0.082 | 23 s | 3.1 | 6.5 |
+| Claude Haiku 5.5 | 46 of 66 | 18 | 2 | $0.016 | 36 s | 3.6 | 8.8 |
+
+Correct answers by field (Haiku / Sonnet):
+
+| Field | Haiku 5.5 | Sonnet 5.5 |
+|---|---|---|
+| Honor code | 6/7 | 6/7 |
+| Honor council | 8/10 | 8/10 |
+| Faculty involved | 8/10 | 8/10 |
+| Expulsion possible | 6/8 | 7/8 |
+| Year adopted | 4/7 | 5/7 |
+| Students involved | 7/10 | 6/10 |
+| Standard of evidence | 2/4 | 3/4 |
+| Staff involved | 5/10 | 5/10 |
+
+- **Accuracy is well below the faculty job's (86%), but much of the gap looks like the key's conventions.** In 13 cases both models gave the same answer and the key said otherwise. For example:
+  - **Staff involved (5 cases):** the models count deans and conduct officers as staff taking part; the collectors mostly did not.
+  - **Michigan State honor council:** the key says No, both models say Yes.
+  - **Bates honor code:** the key says No, both models say Yes.
+- **Pages are hard to get:**
+  - 7–9 page downloads fail per college.
+  - In the first test the agent read Western Michigan's policy while researching Eastern Michigan.
+- **Before a bigger run:**
+  - have a person check the 13 disagreements, as was done for the faculty key;
+  - define "involved" and "honor council" in the instructions to match how the collectors coded them.
+
